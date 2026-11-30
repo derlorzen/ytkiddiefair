@@ -23,8 +23,10 @@
       <div class="center-card">
         <div class="big-emoji">🎬</div>
         <h1>Willkommen bei Kinderkino</h1>
-        <p>Lege zuerst eine <strong>Eltern-PIN</strong> (4 Ziffern) fest. Mit ihr öffnest du den Elternbereich und bestätigst erledigte Aufgaben.</p>
-        <button class="btn primary big" id="btn-setup-start">PIN festlegen</button>
+        <p>Hier sieht dein Kind nur Videos, die du freigibst – mit Zeitlimit und Aufgaben, um sich mehr Minuten zu verdienen.</p>
+        <button class="btn primary big" id="btn-setup-start">Neu einrichten</button>
+        <p class="hint">Schon ein Elternkonto auf einem anderen Gerät?</p>
+        <button class="btn big" id="btn-setup-account">👤 Mit Elternkonto anmelden</button>
       </div>
     </section>
 
@@ -32,7 +34,7 @@
     <section class="screen" id="screen-home" hidden>
       <header class="topbar">
         <div class="timer" id="home-timer"></div>
-        <button class="icon-btn star" id="btn-open-tasks" aria-label="Aufgaben">⭐</button>
+        <button class="star-btn" id="btn-open-tasks" aria-label="Sterne und Aufgaben">⭐ <span class="star-count">0</span></button>
         <button class="icon-btn parent" id="btn-open-parent" aria-label="Elternbereich">🔒</button>
       </header>
       <nav class="chips" id="chips"></nav>
@@ -72,7 +74,26 @@
         <h1>Die Video-Zeit ist für heute vorbei!</h1>
         <p>Mach eine Aufgabe und lass sie von Mama oder Papa bestätigen – dann gibt es mehr Minuten.</p>
       </div>
+      <div class="rewards-bar" id="rewards-bar"></div>
       <main class="task-grid" id="task-grid"></main>
+    </section>
+
+    <!-- Sticker-Album -->
+    <section class="screen" id="screen-album" hidden>
+      <header class="topbar">
+        <button class="icon-btn" data-go="tasks" aria-label="Zurück">⬅️</button>
+        <h1 class="topbar-title">📒 Sticker-Album</h1>
+      </header>
+      <p class="hint album-sub" id="album-sub"></p>
+      <main class="album-grid" id="album-grid"></main>
+    </section>
+
+    <!-- Elternkonto -->
+    <section class="screen" id="screen-account" hidden>
+      <header class="topbar">
+        <button class="icon-btn" id="account-back" data-go="setup" aria-label="Zurück">⬅️</button>
+      </header>
+      <div class="center-card account" id="account-body"></div>
     </section>
 
     <!-- Schlafenszeit -->
@@ -111,6 +132,16 @@
     </div>
   </div>
 
+  <!-- Aufgabe erledigt: wie bestätigen? -->
+  <div class="modal" id="choice-modal" hidden>
+    <div class="choice-card">
+      <h2 id="choice-title"></h2>
+      <p>Geschafft? Wer bestätigt es?</p>
+      <button class="choice" data-choice="pin"><span>🔢</span><b>Mama oder Papa sind hier</b><small>mit der PIN bestätigen</small></button>
+      <button class="choice" data-choice="remote"><span>📨</span><b>Mama oder Papa fragen</b><small>Nachricht aufs Handy schicken</small></button>
+    </div>
+  </div>
+
   <!-- Videos eines Kanals ausblenden -->
   <div class="modal" id="curate-modal" hidden>
     <div class="curate-card">
@@ -126,6 +157,12 @@
   <div class="celebrate" id="celebrate" hidden></div>
   <div class="toast" id="toast" hidden></div>
 
-  <script src="app.js"></script>
+  <script src="config.js"></script>
+  <script src="vendor/pocketbase.umd.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/youtube.js"></script>
+  <script src="js/kid.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/parent.js"></script>
 </body>
 </html>

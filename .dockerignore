@@ -1,0 +1,4 @@
+.git
+server/pb_data
+node_modules
+*.md

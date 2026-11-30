@@ -1,0 +1,8 @@
+services:
+  kinderkino:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./server/pb_data:/pb/pb_data
