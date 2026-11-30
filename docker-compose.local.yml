@@ -1,0 +1,4 @@
+services:
+  kinderkino:
+    ports:
+      - "8090:8090"

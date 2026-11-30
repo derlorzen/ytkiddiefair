@@ -44,28 +44,31 @@ So funktioniert der Abgleich:
 
 ### Server starten
 
-**Mit Docker** (z. B. auf einem eigenen Server oder über Coolify). PocketBase liefert dabei gleich die App mit aus:
+**Mit Coolify (so läuft es auf bruno.lorzen.de):** Build-Pack „Docker Compose“ mit `docker-compose.yml`,
+Domain für den Service `kinderkino` auf Port 8090. PocketBase liefert dabei gleich die App mit aus, die
+App findet den Server automatisch. Die Daten liegen im Volume `pb_data`. Umgebungsvariablen:
+
+| Variable | Bedeutung |
+|---|---|
+| `KK_MAX_USERS` | Höchstzahl an Elternkonten (Standard 1, die Familie teilt sich einen Login). `0` = unbegrenzt |
+| `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` | legt beim Start den Admin-Zugang für die Verwaltung unter `/_/` an |
+
+**Lokal mit Docker:**
 
 ```bash
-docker compose up -d --build
-# einmalig ein Admin-Konto für die PocketBase-Oberfläche anlegen:
-docker compose exec kinderkino /pb/pocketbase superuser upsert admin@example.de EinLangesPasswort --dir=/pb/pb_data
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build   # → http://localhost:8090
 ```
 
-Danach unter HTTPS veröffentlichen (Reverse-Proxy oder Coolify-Domain). Die App liegt dann unter
-`https://deine-domain/` und findet den Server automatisch. Die Admin-Oberfläche liegt unter `/_/`.
-
-**Ohne Docker:** [PocketBase herunterladen](https://pocketbase.io/docs/), den Ordner `server/pb_migrations`
-daneben legen und `./pocketbase serve --publicDir=<Pfad zu diesem Repo>` starten.
+**Ohne Docker:** [PocketBase herunterladen](https://pocketbase.io/docs/) und starten mit
+`./pocketbase serve --publicDir=<dieses Repo> --migrationsDir=server/pb_migrations --hooksDir=server/pb_hooks`.
 
 **App und Server getrennt hosten:** Die App z. B. auf Netlify, den Server woanders. Dann die Server-Adresse
 in `config.js` eintragen oder beim Anmelden in der App angeben.
 
 ### Empfehlungen
 
-- **Registrierung schließen:** Sobald dein Konto existiert, in der Admin-Oberfläche unter
-  *Collections → users → API Rules* die „Create rule“ auf „nur Superuser“ stellen. Sonst kann sich jeder,
-  der die Adresse kennt, ein eigenes Konto anlegen. Dessen Daten bleiben zwar getrennt, aber Fremde haben auf deinem Server nichts zu suchen.
+- **Registrierung:** Mit `KK_MAX_USERS=1` ist sie nach dem ersten Elternkonto automatisch geschlossen
+  (`server/pb_hooks/signup_limit.pb.js`). Weitere Konten kann der Admin unter `/_/` anlegen.
 - **E-Mail-Versand** (für „Passwort vergessen“) unter *Settings → Mail settings* einrichten.
 - **Backups:** Ordner `pb_data` sichern oder die Backup-Funktion in der Admin-Oberfläche nutzen.
 
@@ -113,6 +116,7 @@ Damit das Kind die App nicht verlässt: **iPad**: *Geführter Zugriff* · **Andr
 - `js/parent.js`: Elternbereich, Anmeldung, App-Start
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
-- `Dockerfile`, `docker-compose.yml`: Server und App in einem Container
+- `server/pb_hooks/`: Begrenzung der Registrierung
+- `Dockerfile`, `docker-compose.yml`, `server/entrypoint.sh`: Server und App in einem Container
 - `vendor/pocketbase.umd.js`: PocketBase-JS-SDK 0.29.0 (MIT-Lizenz)
 - `sw.js`, `manifest.webmanifest`, `icons/`: Offline-Start und Installierbarkeit

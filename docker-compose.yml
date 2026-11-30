@@ -1,8 +1,17 @@
+# Für Coolify: Domain wird in Coolify gesetzt (Service "kinderkino", Port 8090).
+# Lokal zusätzlich Port freigeben:  docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 services:
   kinderkino:
     build: .
     restart: unless-stopped
-    ports:
-      - "8090:8090"
+    expose:
+      - "8090"
+    environment:
+      - KK_MAX_USERS=${KK_MAX_USERS:-1}
+      - PB_ADMIN_EMAIL=${PB_ADMIN_EMAIL:-}
+      - PB_ADMIN_PASSWORD=${PB_ADMIN_PASSWORD:-}
     volumes:
-      - ./server/pb_data:/pb/pb_data
+      - pb_data:/pb/pb_data
+
+volumes:
+  pb_data:
