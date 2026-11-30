@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Kinderkino</title>
+  <meta name="description" content="Ausgewählte YouTube-Videos für Kinder – mit Zeitlimit und Aufgaben für Bonus-Minuten.">
+  <meta name="theme-color" content="#ff7a59">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kinderkino">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- Ersteinrichtung -->
+    <section class="screen" id="screen-setup" hidden>
+      <div class="center-card">
+        <div class="big-emoji">🎬</div>
+        <h1>Willkommen bei Kinderkino</h1>
+        <p>Lege zuerst eine <strong>Eltern-PIN</strong> (4 Ziffern) fest. Mit ihr öffnest du den Elternbereich und bestätigst erledigte Aufgaben.</p>
+        <button class="btn primary big" id="btn-setup-start">PIN festlegen</button>
+      </div>
+    </section>
+
+    <!-- Startseite (Kind) -->
+    <section class="screen" id="screen-home" hidden>
+      <header class="topbar">
+        <div class="timer" id="home-timer"></div>
+        <button class="icon-btn star" id="btn-open-tasks" aria-label="Aufgaben">⭐</button>
+        <button class="icon-btn parent" id="btn-open-parent" aria-label="Elternbereich">🔒</button>
+      </header>
+      <nav class="chips" id="chips"></nav>
+      <main class="grid" id="video-grid"></main>
+    </section>
+
+    <!-- Player -->
+    <section class="screen" id="screen-player" hidden>
+      <div class="player-wrap" id="player-wrap">
+        <div id="yt-player"></div>
+        <div class="shield" id="shield"></div>
+        <div class="block block-top"></div>
+        <div class="block block-br"></div>
+        <div class="paused-overlay" id="paused-overlay" hidden><span>▶</span></div>
+        <div class="upnext" id="upnext" hidden>
+          <h2>Was möchtest du als Nächstes sehen?</h2>
+          <div class="grid small" id="upnext-grid"></div>
+        </div>
+      </div>
+      <div class="player-bar">
+        <button class="icon-btn" id="btn-back" aria-label="Zurück">⬅️</button>
+        <button class="icon-btn" id="btn-playpause" aria-label="Pause">⏸️</button>
+        <div class="timer" id="player-timer"></div>
+        <button class="icon-btn" id="btn-fullscreen" aria-label="Vollbild">⛶</button>
+      </div>
+    </section>
+
+    <!-- Aufgaben (Kind) -->
+    <section class="screen" id="screen-tasks" hidden>
+      <header class="topbar">
+        <button class="icon-btn" data-go="home" aria-label="Zurück">⬅️</button>
+        <h1 class="topbar-title" id="tasks-title">Minuten verdienen</h1>
+        <div class="timer" id="tasks-timer"></div>
+      </header>
+      <div class="timeup-hero" id="timeup-hero" hidden>
+        <div class="big-emoji">🌙</div>
+        <h1>Die Video-Zeit ist für heute vorbei!</h1>
+        <p>Mach eine Aufgabe und lass sie von Mama oder Papa bestätigen – dann gibt es mehr Minuten.</p>
+      </div>
+      <main class="task-grid" id="task-grid"></main>
+    </section>
+
+    <!-- Schlafenszeit -->
+    <section class="screen" id="screen-bedtime" hidden>
+      <div class="center-card">
+        <div class="big-emoji">😴</div>
+        <h1 id="bedtime-title">Jetzt ist keine Video-Zeit</h1>
+        <p id="bedtime-text"></p>
+        <button class="btn ghost" id="btn-bedtime-parent">🔒 Eltern</button>
+      </div>
+    </section>
+
+    <!-- Elternbereich -->
+    <section class="screen" id="screen-parent" hidden>
+      <header class="topbar">
+        <h1 class="topbar-title">🔓 Elternbereich</h1>
+        <button class="btn primary" id="btn-parent-done">Fertig</button>
+      </header>
+      <main class="parent" id="parent-body"></main>
+    </section>
+  </div>
+
+  <!-- PIN-Abfrage -->
+  <div class="modal" id="pin-modal" hidden>
+    <div class="pin-card">
+      <h2 id="pin-title">Eltern-PIN</h2>
+      <p id="pin-sub"></p>
+      <div class="pin-dots" id="pin-dots"><i></i><i></i><i></i><i></i></div>
+      <p class="pin-msg" id="pin-msg"></p>
+      <div class="pin-pad" id="pin-pad">
+        <button>1</button><button>2</button><button>3</button>
+        <button>4</button><button>5</button><button>6</button>
+        <button>7</button><button>8</button><button>9</button>
+        <button data-k="cancel">✕</button><button>0</button><button data-k="del">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Videos eines Kanals ausblenden -->
+  <div class="modal" id="curate-modal" hidden>
+    <div class="curate-card">
+      <header>
+        <h2 id="curate-title">Videos auswählen</h2>
+        <button class="btn primary" id="btn-curate-done">Fertig</button>
+      </header>
+      <p class="hint">Tippe auf ein Video, um es aus- oder wieder einzublenden.</p>
+      <div class="grid small" id="curate-grid"></div>
+    </div>
+  </div>
+
+  <div class="celebrate" id="celebrate" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
