@@ -94,11 +94,22 @@ const Sync = {
 
   /* ---------- Start nach Anmeldung ---------- */
   async start() {
+    await this.loadServerConfig();
     await this.bootstrapFamily();
     await this.fullSync();
     this.startRealtime();
     clearInterval(this._loop);
     this._loop = setInterval(() => this.tick(), 15000);
+  },
+
+  /** Fähigkeiten des Servers abfragen (z. B. zentraler YouTube-Schlüssel). */
+  youtubeProxy: store.get('kk.ytProxy', false),
+  async loadServerConfig() {
+    try {
+      const c = await this.pb.send('/api/kk/config', { method: 'GET' });
+      this.youtubeProxy = !!(c && c.youtube);
+    } catch { this.youtubeProxy = false; }
+    store.set('kk.ytProxy', this.youtubeProxy);
   },
 
   /** Familien-Datensatz holen; existiert keiner, werden die Einstellungen dieses Geräts hochgeladen. */

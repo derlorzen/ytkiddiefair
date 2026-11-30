@@ -26,9 +26,22 @@ function parseYT(input) {
 }
 
 /* ================================================================
- * YouTube Data API (optional, mit eigenem Schlüssel)
+ * YouTube Data API – eigener Schlüssel (Elternbereich) oder zentraler
+ * Schlüssel auf dem Kinderkino-Server (Proxy, Schlüssel bleibt auf dem Server)
  * ================================================================ */
+const ownKey = () => !!(settings.apiKey || '').trim();
+const serverKey = () => !!(window.Sync && Sync.loggedIn && Sync.youtubeProxy);
+/** Steht irgendein API-Schlüssel zur Verfügung? */
+const hasYtApi = () => ownKey() || serverKey();
+
 async function api(path, params) {
+  if (!ownKey() && serverKey()) {
+    try {
+      return await Sync.pb.send('/api/kk/yt/' + path, { method: 'GET', query: params });
+    } catch (e) {
+      throw new Error(e?.response?.error?.message || e?.message || 'YouTube-API-Fehler');
+    }
+  }
   const u = new URL('https://www.googleapis.com/youtube/v3/' + path);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   u.searchParams.set('key', settings.apiKey.trim());
@@ -136,7 +149,7 @@ const uploadsList = (ucId) => 'UU' + ucId.slice(2);
 async function resolveSource(text) {
   const p = parseYT(text);
   if (!p) throw new Error('Das sieht nicht wie ein YouTube-Link aus.');
-  const hasKey = !!settings.apiKey.trim();
+  const hasKey = hasYtApi();
 
   if (p.type === 'video') {
     let title = '';
@@ -175,7 +188,7 @@ async function resolveSource(text) {
 
 async function fetchItems(src) {
   if (src.type === 'video') return [{ id: src.id, title: src.title }];
-  const hasKey = !!settings.apiKey.trim();
+  const hasKey = hasYtApi();
   const lists = src.type === 'channel'
     ? (settings.hideShorts ? [longformList(src.id), uploadsList(src.id)] : [uploadsList(src.id)])
     : [src.id];

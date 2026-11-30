@@ -52,6 +52,7 @@ App findet den Server automatisch. Die Daten liegen im Volume `pb_data`. Umgebun
 |---|---|
 | `KK_MAX_USERS` | Höchstzahl an Elternkonten (Standard 1, die Familie teilt sich einen Login). `0` = unbegrenzt |
 | `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` | legt beim Start den Admin-Zugang für die Verwaltung unter `/_/` an |
+| `YT_API_KEY` | zentraler YouTube-Data-API-Schlüssel für alle Geräte (siehe unten) |
 
 **Lokal mit Docker:**
 
@@ -71,6 +72,17 @@ in `config.js` eintragen oder beim Anmelden in der App angeben.
   (`server/pb_hooks/signup_limit.pb.js`). Weitere Konten kann der Admin unter `/_/` anlegen.
 - **E-Mail-Versand** (für „Passwort vergessen“) unter *Settings → Mail settings* einrichten.
 - **Backups:** Ordner `pb_data` sichern oder die Backup-Funktion in der Admin-Oberfläche nutzen.
+
+### Zentraler YouTube-Schlüssel
+
+Ist auf dem Server `YT_API_KEY` gesetzt, brauchen die Geräte keinen eigenen Schlüssel. Die App fragt die
+YouTube Data API über den Server ab (`/api/kk/yt/…`, siehe `server/pb_hooks/youtube_proxy.pb.js`). Der Schlüssel
+verlässt den Server nie, nur angemeldete Elternkonten dürfen den Proxy nutzen, und Antworten werden 30 Minuten
+zwischengespeichert, um das Tageskontingent (10.000 Einheiten) zu schonen.
+
+Schlüssel anlegen: console.cloud.google.com → Projekt → „YouTube Data API v3“ aktivieren → Anmeldedaten →
+API-Schlüssel. Bei den Einschränkungen „IP-Adressen“ mit der Server-IP wählen (nicht „HTTP-Verweiser“, denn
+der Server schickt keinen) und als API nur „YouTube Data API v3“ zulassen.
 
 ## Werbung
 

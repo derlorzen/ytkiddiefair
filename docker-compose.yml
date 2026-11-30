@@ -10,6 +10,7 @@ services:
       - KK_MAX_USERS=${KK_MAX_USERS:-1}
       - PB_ADMIN_EMAIL=${PB_ADMIN_EMAIL:-}
       - PB_ADMIN_PASSWORD=${PB_ADMIN_PASSWORD:-}
+      - YT_API_KEY=${YT_API_KEY:-}
     volumes:
       - pb_data:/pb/pb_data
 

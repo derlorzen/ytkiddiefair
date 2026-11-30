@@ -135,6 +135,7 @@ function renderParent() {
     <div class="row"><label class="switch"><input type="checkbox" data-set="autoplayNext" ${s.autoplayNext ? 'checked' : ''}> Nächstes Video automatisch abspielen</label></div>
     <div class="row"><label>YouTube-API-Schlüssel (optional)</label>
       <input class="field" style="flex:1 1 260px" data-set="apiKey" value="${esc(s.apiKey)}" placeholder="AIza…" autocomplete="off"></div>
+    ${serverKey() ? `<p class="hint">✅ Auf dem Kinderkino-Server ist ein zentraler YouTube-Schlüssel hinterlegt – hier musst du nichts eintragen.</p>` : ''}
     <details>
       <summary>Wie bekomme ich einen API-Schlüssel? (kostenlos, ca. 5 Minuten)</summary>
       <ol class="hint">
