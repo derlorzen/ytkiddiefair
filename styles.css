@@ -177,6 +177,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 textarea.field { min-height: 110px; font-family: ui-monospace, monospace; font-size: 13px; }
 details summary { cursor: pointer; font-weight: 700; }
 
+/* ---------- Vorschläge ---------- */
+.sg-chip { min-width: 48px; min-height: 44px; }
+.src.sg .src-info b { white-space: normal; }
+.src.sg .src-info small { display: block; }
+.sg-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 15px; margin-top: 4px; }
+.sg-links a { color: var(--primary-dark); font-weight: 700; }
+
 /* ---------- Feedback ---------- */
 .toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; background: var(--text); color: #fff; padding: 12px 22px; border-radius: 999px; font-weight: 700; max-width: calc(100% - 32px); text-align: center; }
 .celebrate { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(255, 248, 239, .9); text-align: center; font-size: 34px; font-weight: 800; }

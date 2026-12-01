@@ -26,6 +26,8 @@ Startbildschirm legen.
 - Kanäle, Playlists oder einzelne Videos freigeben. Einzelne Videos lassen sich ausblenden, Shorts ebenfalls.
 - Minuten pro Tag (Mo–Fr und Sa/So getrennt), Höchstzahl an Bonus-Minuten, optional Uhrzeitfenster („Schlafenszeit“).
 - Aufgaben frei definieren: Emoji, Name, Minuten, wie oft pro Tag. Dazu gibt es eine Ideenliste zum Antippen.
+- **Kanal-Vorschläge** nach Alter und Interessen, mit „Übernehmen“. Altersangaben stammen von FLIMMO; Kanäle ohne
+  Angabe werden getrennt angezeigt. Die Liste wird von Hand in `js/suggestions.js` gepflegt.
 - Anfragen des Kindes bestätigen oder ablehnen, optional mit Benachrichtigung.
 - Schnellaktionen: +5/+15/+30 Minuten, „für heute sperren“, Tag zurücksetzen (auf allen Geräten).
 
@@ -125,6 +127,7 @@ Damit das Kind die App nicht verlässt: **iPad**: *Geführter Zugriff* · **Andr
 - `js/youtube.js`: YouTube-Links, Data API, Playlists ohne Schlüssel auslesen
 - `js/kid.js`: Startseite, Player, Uhr, Aufgaben, Sticker-Album
 - `js/sync.js`: Elternkonto und Abgleich mit PocketBase (inkl. Echtzeit)
+- `js/suggestions.js`: Liste und Filter für die Kanal-Vorschläge
 - `js/parent.js`: Elternbereich, Anmeldung, App-Start
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln

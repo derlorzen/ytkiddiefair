@@ -128,6 +128,8 @@ function renderParent() {
     </details>
   </section>
 
+  ${suggestionsPanelHtml()}
+
   <section class="panel">
     <h2>⚙️ Optionen</h2>
     <div class="row"><label class="switch"><input type="checkbox" data-set="hideShorts" ${s.hideShorts ? 'checked' : ''}> YouTube-Shorts ausblenden</label></div>
@@ -230,7 +232,17 @@ parentBody.addEventListener('click', async (e) => {
     settings.tasks.push({ id: uid(), emoji, title, minutes, perDay: 1 });
     saveSettings(); renderParent(); return toast(`„${title}“ hinzugefügt`);
   }
+  if (b.dataset.sgAge) {
+    settings.childAge = Number(b.dataset.sgAge);
+    saveSettings(); return renderParent();
+  }
+  if (b.dataset.sgInterest) {
+    const k = b.dataset.sgInterest; const cur = settings.interests || [];
+    settings.interests = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
+    saveSettings(); return renderParent();
+  }
   const act = b.dataset.act;
+  if (act === 'adopt') return adoptSuggestion(b);
   const row = b.closest('[data-key]');
   const src = row && settings.sources.find((x) => x.key === row.dataset.key);
 
@@ -303,21 +315,44 @@ parentBody.addEventListener('click', async (e) => {
   }
 });
 
+/** Link oder ID freigeben. fallbackTitle: Name, falls ohne API-Schlüssel keiner ermittelt wird. */
+async function approveSource(text, fallbackTitle = '') {
+  const r = await resolveSource(text);
+  const key = sourceKey(r.type, r.id);
+  const exists = () => settings.sources.some((s) => s.key === key);
+  if (exists()) throw new Error('Ist schon in der Liste.');
+  const src = { key, type: r.type, id: r.id, title: r.title || fallbackTitle, thumb: r.thumb || '', enabled: true };
+  if (src.type !== 'video') await refreshSource(src, { force: true });
+  if (exists()) throw new Error('Ist schon in der Liste.'); // doppelt angetippt, während geladen wurde
+  settings.sources.push(src); saveSettings();
+  toast(`„${src.title || src.id}“ hinzugefügt ✔`);
+}
+
 async function addSource() {
   const input = $('#add-src'); const text = input.value.trim(); if (!text) return;
   const btn = $('[data-act="add-src"]'); btn.disabled = true; btn.textContent = '⏳';
   try {
-    const r = await resolveSource(text);
-    const key = sourceKey(r.type, r.id);
-    if (settings.sources.some((s) => s.key === key)) throw new Error('Ist schon in der Liste.');
-    const src = { key, type: r.type, id: r.id, title: r.title || '', thumb: r.thumb || '', enabled: true };
-    if (src.type !== 'video') await refreshSource(src, { force: true });
-    settings.sources.push(src); saveSettings();
-    toast(`„${src.title || src.id}“ hinzugefügt ✔`);
+    await approveSource(text);
     renderParent();
   } catch (e) {
     toast(e.message || 'Hinzufügen fehlgeschlagen', 5000);
     btn.disabled = false; btn.textContent = 'Hinzufügen';
+  }
+}
+
+async function adoptSuggestion(btn) {
+  const c = SG_CHANNELS.find((x) => x.id === btn.closest('[data-sg]').dataset.sg);
+  if (!c) return;
+  btn.disabled = true; btn.textContent = '⏳ Lädt …';
+  try {
+    await approveSource(c.id, c.title);
+    // Position halten: die Kanalliste darüber wird um eine Zeile länger
+    const before = $('#suggestions').getBoundingClientRect().top;
+    renderParent();
+    window.scrollBy(0, $('#suggestions').getBoundingClientRect().top - before);
+  } catch (e) {
+    toast(e.message || 'Übernehmen fehlgeschlagen', 5000);
+    btn.disabled = false; btn.textContent = 'Übernehmen';
   }
 }
 
