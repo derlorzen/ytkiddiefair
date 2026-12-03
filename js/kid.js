@@ -86,6 +86,7 @@ function onPlayerState(e) {
   playerState = e.data;
   const YTS = window.YT.PlayerState;
   if (screen !== 'player') { try { player.stopVideo(); } catch { /* egal */ } return; }
+  nativeKeepAwake(playerState === YTS.PLAYING || playerState === YTS.BUFFERING);
   if (playerState === YTS.PLAYING) {
     if (remainingSec() <= 0) { player.pauseVideo(); return show('tasks'); }
     $('#shield').classList.remove('passthrough');
@@ -117,6 +118,7 @@ function showUpNext() {
   $('#upnext-grid').innerHTML = next.map(tileHtml).join('');
   $('#upnext').hidden = false;
   $('#paused-overlay').hidden = true;
+  if (document.documentElement.classList.contains('tv')) { const f = $('#upnext-grid .tile'); if (f) f.focus(); }
 }
 $('#upnext-grid').addEventListener('click', (e) => { const t = e.target.closest('[data-vid]'); if (t) playVideo(t.dataset.vid, t.dataset.src); });
 
@@ -128,6 +130,7 @@ function togglePlay() {
   else show('tasks');
 }
 function stopPlayer() {
+  nativeKeepAwake(false);
   try { player && player.stopVideo(); } catch { /* egal */ }
   playerState = -1;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

@@ -198,6 +198,7 @@ function show(name) {
   if (render && typeof window[render] === 'function') window[render]();
   updateTimers();
   window.scrollTo(0, 0);
+  if (typeof tvAutoFocus === 'function') tvAutoFocus();
 }
 
 /** Startansicht für dieses Gerät. */

@@ -91,7 +91,8 @@ Eingebettete Videos zeigen meist deutlich weniger Werbung als die YouTube-App, g
 sich damit aber nicht. Wirklich werbefrei wird es mit einem dieser Wege:
 
 - **YouTube Premium**: Browser auf dem Tablet mit dem Premium-Konto bei YouTube anmelden.
-- **Android-/Fire-App (geplant)**: Eine native Hülle um diese App, die Werbe-Anfragen des Players blockiert.
+- **Android-/Fire-App** (siehe unten): blockiert Werbe-Anfragen des Players und entfernt Werbeblöcke aus den
+  Player-Daten. YouTube ändert das regelmäßig, ein Werbespot kann also gelegentlich trotzdem durchrutschen.
 - Öffentliche Invidious-/Piped-Server wurden getestet (Nov. 2026). Sie sperren den API-Zugriff inzwischen
   (`403`) und sind daher keine verlässliche Lösung. Xposed-Module wie „YouTubeHideAds“ brauchen ein
   gerootetes Gerät, verändern nur die offizielle YouTube-App und funktionieren nicht auf Fire-Tablets oder dem iPad.
@@ -106,8 +107,39 @@ sich damit aber nicht. Wirklich werbefrei wird es mit einem dieser Wege:
 
 Beim ersten Start „Mit Elternkonto anmelden“ wählen und angeben, ob das Gerät dem Kind oder den Eltern gehört.
 
-Damit das Kind die App nicht verlässt: **iPad**: *Geführter Zugriff* · **Android**: *App-Fixierung* ·
-**Fire**: *Amazon Kids*-Profil oder App-Fixierung.
+Damit das Kind die App nicht verlässt: **iPad**: *Geführter Zugriff* (Einstellungen → Bedienungshilfen).
+Auf Android und Fire besser die Android-App (unten) nutzen.
+
+## Android-App (Tablet, Fire-Tablet, Fire TV)
+
+Die App unter `android/` ist eine schlanke Hülle um diese Web-App. Sie bringt Werbefilter, Sperrmodus,
+Fernbedienung und Display-an-während-Video mit. Konto, Kanäle und Zeitkonto bleiben dieselben wie im Browser.
+
+**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino.apk` öffnen und die Installation aus
+unbekannten Quellen erlauben.
+
+- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino.apk`
+  eingeben. Vorher unter *Einstellungen → Mein Fire TV → Entwickleroptionen → Apps unbekannter Herkunft*
+  den Downloader freigeben. Kinderkino erscheint dann unter *Apps*.
+- Bedienung mit der Fernbedienung: Pfeiltasten wählen, OK spielt ab, Zurück geht zurück,
+  Play/Pause und Vor/Zurück steuern das Video.
+
+**Sperrmodus (App nicht verlassen):**
+
+| Stufe | Gerät | So geht's |
+|---|---|---|
+| App-Fixierung | Android-Tablet, Fire-Tablet | Startet automatisch. Lösen nur über den Elternbereich (PIN). |
+| Startbildschirm | Android-Tablet | Elternbereich → „Als Startbildschirm festlegen“ → Kinderkino wählen. Home-Taste führt zurück in die App. |
+| Voller Kiosk | Tablet **ohne** Google-/Amazon-Konto | einmalig per USB: `adb shell dpm set-device-owner de.lorzen.kinderkino/.AdminReceiver` |
+| Fire TV | Fire TV | Amazon erlaubt weder Fixierung noch einen anderen Startbildschirm. Die Zurück-Taste verlässt die App nicht, die Home-Taste schon. Das Zeitlimit gilt trotzdem, auch geräteübergreifend. |
+
+Den vollen Kiosk entfernt der Elternbereich („Geräteinhaber entfernen“). Danach kann die App normal
+deinstalliert werden.
+
+**Selbst bauen:** `cd android && gradle assembleRelease` (Android-SDK 35, Java 17+). Signiert wird mit
+`KK_KEYSTORE_FILE`, `KK_KEYSTORE_PASSWORD`, `KK_KEY_PASSWORD` (Alias `kinderkino`). Die fertige APK als
+`downloads/kinderkino.apk` ablegen, dann liefert der Server sie mit aus. Updates lassen sich nur mit
+**demselben** Schlüssel über eine installierte App spielen.
 
 ## Kanäle hinzufügen: mit oder ohne YouTube-API-Schlüssel
 
@@ -126,6 +158,9 @@ Damit das Kind die App nicht verlässt: **iPad**: *Geführter Zugriff* · **Andr
 - `js/kid.js`: Startseite, Player, Uhr, Aufgaben, Sticker-Album
 - `js/sync.js`: Elternkonto und Abgleich mit PocketBase (inkl. Echtzeit)
 - `js/parent.js`: Elternbereich, Anmeldung, App-Start
+- `js/native.js`: Brücke zur Android-App, Fernbedienung (TV)
+- `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
+- `downloads/kinderkino.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
 - `server/pb_hooks/`: Begrenzung der Registrierung

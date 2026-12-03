@@ -16,6 +16,7 @@ COPY index.html styles.css config.js manifest.webmanifest sw.js /pb/pb_public/
 COPY js /pb/pb_public/js
 COPY vendor /pb/pb_public/vendor
 COPY icons /pb/pb_public/icons
+COPY downloads/ /pb/pb_public/
 
 EXPOSE 8090
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://127.0.0.1:8090/api/health || exit 1

@@ -149,6 +149,13 @@ function renderParent() {
     <div class="row"><button class="btn" data-act="change-pin">🔑 PIN ändern</button></div>
   </section>
 
+  ${Native.available ? '<section class="panel" id="native-panel"><h2>📱 Kinderkino-App auf diesem Gerät</h2><p class="hint">Lade …</p></section>' : ''}
+  ${!Native.available && /Android/i.test(navigator.userAgent) ? `<section class="panel">
+    <h2>📲 Kinderkino als Android-App</h2>
+    <p class="hint">Die App filtert YouTube-Werbung und hält dein Kind in Kinderkino (Kiosk-Modus). Läuft auch auf Fire-Tablets und Fire TV.</p>
+    <a class="btn primary" href="kinderkino.apk" download>App herunterladen</a>
+  </section>` : ''}
+
   <section class="panel">
     <h2>👤 Elternkonto</h2>
     ${accountSummaryHtml()}
@@ -163,6 +170,41 @@ function renderParent() {
       <button class="btn" data-act="import">Einfügen &amp; übernehmen</button>
     </div>
   </section>`}`;
+  renderNativePanel();
+}
+
+/** Bereich für die Android-App: Kiosk-Status und Freigabe für Eltern. */
+async function renderNativePanel() {
+  const el = $('#native-panel'); if (!el) return;
+  const st = await refreshNativeStatus();
+  if (!st || !$('#native-panel')) return;
+  const lockInfo = st.tv
+    ? 'Auf Fire TV / Android TV kann sich keine App festsetzen. Das Zeitlimit gilt trotzdem.'
+    : st.deviceOwner
+      ? (st.kioskEnabled ? '🔒 Echter Kiosk-Modus aktiv: Home- und Übersicht-Taste sind gesperrt.' : '🔓 Kiosk-Modus ist gerade ausgeschaltet.')
+      : (st.lockTaskActive ? '📌 Bildschirm ist fixiert.' : (st.kioskEnabled ? '⚠️ Bildschirm ist nicht fixiert (Rückfrage abgelehnt oder vom Gerät nicht unterstützt).' : '🔓 Kiosk-Modus ist ausgeschaltet.'));
+  el.innerHTML = `<h2>📱 Kinderkino-App auf diesem Gerät</h2>
+    <p>${lockInfo}</p>
+    <p class="hint">App ${esc(st.version)} · ${esc(st.model)} · Android-API ${st.sdk}${st.defaultHome ? ' · Startbildschirm-App' : ''}</p>
+    <div class="row">
+      ${st.kioskEnabled && !st.tv ? '<button class="btn" data-native="free">🔓 Gerät für Eltern freigeben</button>' : ''}
+      ${!st.kioskEnabled && !st.tv ? '<button class="btn primary" data-native="lock">🔒 Kiosk-Modus einschalten</button>' : ''}
+      <button class="btn" data-native="openSettings">⚙️ Android-Einstellungen</button>
+      <button class="btn" data-native="openWifi">📶 WLAN</button>
+      ${!st.deviceOwner && !st.tv && !st.defaultHome ? '<button class="btn" data-native="openHomeSettings">🏠 Als Startbildschirm festlegen</button>' : ''}
+      ${st.deviceOwner ? '<button class="btn danger" data-native="removeDeviceOwner">Geräteinhaber entfernen</button>' : ''}
+    </div>
+    ${!st.deviceOwner && !st.tv ? `<p class="hint">Für einen echten Kiosk (Home-Taste gesperrt) kann die App einmalig per Computer als „Geräteinhaber“ eingerichtet werden – Anleitung in der README.
+      Ohne das: Kinderkino als Startbildschirm festlegen, dann führt die Home-Taste immer zurück.</p>` : ''}
+    ${st.deviceOwner ? '<p class="hint">„Geräteinhaber entfernen“ ist nur nötig, wenn du die App deinstallieren willst.</p>' : ''}`;
+}
+
+/** Freigabe für Eltern endet automatisch beim Verlassen des Elternbereichs. */
+let nativeFreedTemporarily = false;
+async function relockIfFreed() {
+  if (!Native.available || !nativeFreedTemporarily) return;
+  nativeFreedTemporarily = false;
+  try { await Native.call('setKiosk', { enabled: true }); } catch { /* egal */ }
 }
 
 function accountSummaryHtml() {
@@ -221,6 +263,16 @@ parentBody.addEventListener('keydown', (e) => { if (e.target.id === 'add-src' &&
 
 parentBody.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.native) {
+    const n = b.dataset.native;
+    if (n === 'removeDeviceOwner' && !confirm('Geräteinhaber-Rechte entfernen? Danach ist nur noch die einfache Bildschirm-Fixierung möglich.')) return;
+    try {
+      if (n === 'free') { await Native.call('setKiosk', { enabled: false }); nativeFreedTemporarily = true; toast('Gerät freigegeben – mit „Fertig“ wird es wieder gesperrt.', 4000); }
+      else if (n === 'lock') { await Native.call('setKiosk', { enabled: true }); nativeFreedTemporarily = false; toast('Kiosk-Modus eingeschaltet 🔒'); }
+      else { if (n.startsWith('open')) nativeFreedTemporarily = true; await Native.call(n); }
+    } catch (err) { toast('Das hat nicht geklappt: ' + err.message); }
+    return renderNativePanel();
+  }
   if (b.dataset.extra) {
     addExtraMin(Number(b.dataset.extra)); renderParent(); updateTimers();
     return toast(`+${b.dataset.extra} Minuten für heute`);
@@ -342,6 +394,7 @@ $('#curate-grid').addEventListener('click', (e) => {
 $('#btn-curate-done').addEventListener('click', () => { $('#curate-modal').hidden = true; });
 
 $('#btn-parent-done').addEventListener('click', () => {
+  relockIfFreed();
   if (device.role === 'parent' && Sync.loggedIn) { show('home'); return; }
   goHome(); refreshAll();
 });
