@@ -83,6 +83,8 @@ const DEFAULTS = {
   showTitles: true,
   apiKey: '',
   starsPerSticker: 5,
+  childAge: 0,          // für Kanal-Vorschläge; 0 = noch nicht gewählt
+  interests: [],        // Schlüssel aus SG_INTERESTS (suggestions.js)
   sources: [],          // {key, type:'channel'|'playlist'|'video', id, title, thumb, enabled}
   hiddenVideos: {},     // videoId -> true
   tasks: DEFAULT_TASKS,
