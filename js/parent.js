@@ -164,7 +164,7 @@ function renderParent() {
   ${!Native.available && /Android/i.test(navigator.userAgent) ? `<section class="panel">
     <h2>📲 Kinderkino als Android-App</h2>
     <p class="hint">Die App filtert YouTube-Werbung und hält dein Kind in Kinderkino (Kiosk-Modus). Läuft auch auf Fire-Tablets und Fire TV.</p>
-    <a class="btn primary" href="kinderkino.apk" download>App herunterladen</a>
+    <a class="btn primary" href="kinderkino-${APK_VERSION}.apk" download>App herunterladen (Version ${APK_VERSION})</a>
   </section>` : ''}
 
   <section class="panel">
@@ -209,6 +209,7 @@ async function renderNativePanel() {
       : (st.lockTaskActive ? '📌 Bildschirm ist fixiert.' : (st.kioskEnabled ? '⚠️ Bildschirm ist nicht fixiert (Rückfrage abgelehnt oder vom Gerät nicht unterstützt).' : '🔓 Kiosk-Modus ist ausgeschaltet.'));
   el.innerHTML = `<h2>📱 Kinderkino-App auf diesem Gerät</h2>
     <p>${lockInfo}</p>
+    ${st.version !== APK_VERSION ? `<p class="attention-text">⬆️ Neue Version ${APK_VERSION} verfügbar: im Browser <b>${esc(location.host)}/kinderkino-${APK_VERSION}.apk</b> öffnen und über diese App installieren.</p>` : ''}
     <p class="hint">App ${esc(st.version)} · ${esc(st.model)} · Android-API ${st.sdk}${st.defaultHome ? ' · Startbildschirm-App' : ''}</p>
     <div class="row">
       ${st.kioskEnabled && !st.tv ? '<button class="btn" data-native="free">🔓 Gerät für Eltern freigeben</button>' : ''}

@@ -272,6 +272,9 @@ details summary { cursor: pointer; font-weight: 700; }
 .tv .icon-btn.parent { opacity: .8; }
 .tv .shield { cursor: none; }
 
+/* App-Update-Hinweis */
+.attention-text { background: #fff3d6; border-radius: 12px; padding: 10px 14px; }
+
 /* ---------- Live-Ansicht & Verlauf (Eltern) ---------- */
 .live-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 10px; }
 .live-rem { display: flex; flex-direction: column; }

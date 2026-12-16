@@ -2,6 +2,9 @@
  * Im normalen Browser ist Native.available = false und alles hier bleibt passiv. */
 'use strict';
 
+/** Aktuelle Android-App unter /kinderkino-<Version>.apk (downloads/). Bei neuer APK hier anpassen. */
+const APK_VERSION = '1.1';
+
 const Native = (() => {
   const ch = window.KinderkinoApp;       // moderne WebView: nur für unsere eigene Adresse freigegeben
   const legacy = window.KinderkinoLegacy; // ältere WebView

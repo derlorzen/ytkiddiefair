@@ -1,5 +1,5 @@
 /* Service Worker: App offline startbar machen, Vorschaubilder zwischenspeichern. */
-const VERSION = 'kk-v6';
+const VERSION = 'kk-v7';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'vendor/pocketbase.umd.js', 'js/core.js', 'js/youtube.js', 'js/kid.js', 'js/sync.js', 'js/native.js', 'js/live.js', 'js/suggestions.js', 'js/parent.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 const THUMBS = 'kk-thumbs';
 
@@ -24,7 +24,8 @@ self.addEventListener('fetch', (e) => {
 
   // Eigene Dateien: erst Netz (für Updates), sonst Cache
   // PocketBase-API, Echtzeit-Verbindung und Admin-Oberfläche nie über den Cache
-  if (url.origin === location.origin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_/'))) return;
+  // ebenso die App-Datei (APK): immer frisch vom Server, nie im Cache
+  if (url.origin === location.origin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_/') || url.pathname.endsWith('.apk'))) return;
 
   if (url.origin === location.origin) {
     e.respondWith(fetch(e.request).then((r) => {

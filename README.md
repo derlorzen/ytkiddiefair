@@ -149,10 +149,10 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 Die App unter `android/` ist eine schlanke Hülle um diese Web-App. Sie bringt Werbefilter, Sperrmodus,
 Fernbedienung und Display-an-während-Video mit. Konto, Kanäle und Zeitkonto bleiben dieselben wie im Browser.
 
-**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino.apk` öffnen und die Installation aus
+**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.1.apk` öffnen und die Installation aus
 unbekannten Quellen erlauben.
 
-- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino.apk`
+- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.1.apk`
   eingeben. Vorher unter *Einstellungen → Mein Fire TV → Entwickleroptionen → Apps unbekannter Herkunft*
   den Downloader freigeben. Kinderkino erscheint dann unter *Apps*.
 - Bedienung mit der Fernbedienung: Pfeiltasten wählen, OK spielt ab, Zurück geht zurück,
@@ -172,7 +172,8 @@ deinstalliert werden.
 
 **Selbst bauen:** `cd android && gradle assembleRelease` (Android-SDK 35, Java 17+). Signiert wird mit
 `KK_KEYSTORE_FILE`, `KK_KEYSTORE_PASSWORD`, `KK_KEY_PASSWORD` (Alias `kinderkino`). Die fertige APK als
-`downloads/kinderkino.apk` ablegen, dann liefert der Server sie mit aus. Updates lassen sich nur mit
+`downloads/kinderkino-<Version>.apk` ablegen (alte Datei löschen, `APK_VERSION` in `js/native.js` anpassen),
+dann liefert der Server sie mit aus. Updates lassen sich nur mit
 **demselben** Schlüssel über eine installierte App spielen.
 
 ## Kanäle hinzufügen: mit oder ohne YouTube-API-Schlüssel
@@ -196,7 +197,7 @@ deinstalliert werden.
 - `js/native.js`: Brücke zur Android-App, Fernbedienung (TV)
 - `js/live.js`: Live-Ansicht, Verlauf, Kamera und Sprechen (WebRTC)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
-- `downloads/kinderkino.apk`: fertige App zum Herunterladen
+- `downloads/kinderkino-1.1.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
 - `server/pb_hooks/`: Begrenzung der Registrierung, YouTube-Proxy, Verbindungsserver und Aufräumen
