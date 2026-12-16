@@ -9,8 +9,43 @@
  * die Summe über alle Geräte ergibt das Tageskonto der Familie. */
 'use strict';
 
+/* ---------- Einstellungen zusammenführen (statt sich gegenseitig zu überschreiben) ----------
+ * base   = Stand, den dieses Gerät zuletzt mit dem Server abgeglichen hat
+ * local  = Stand auf diesem Gerät (evtl. mit eigenen, noch nicht hochgeladenen Änderungen)
+ * server = aktueller Stand auf dem Server (evtl. von einem anderen Gerät geändert)
+ * Regel: Was dieses Gerät seit „base“ geändert hat, gewinnt – alles andere kommt vom Server.
+ * Kanäle und Aufgaben werden einzeln zusammengeführt (Hinzufügen/Löschen auf beiden Seiten bleibt erhalten). */
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const cloneJson = (x) => JSON.parse(JSON.stringify(x ?? null));
+function mergeList(base, local, server, idOf) {
+  const B = new Map(base.map((x) => [idOf(x), x]));
+  const L = new Map(local.map((x) => [idOf(x), x]));
+  const S = new Set(server.map(idOf));
+  const out = [];
+  for (const x of server) {
+    const k = idOf(x);
+    if (!L.has(k)) { if (!B.has(k)) out.push(x); continue; }   // neu auf dem Server / hier gelöscht
+    out.push(sameJson(L.get(k), B.get(k)) ? x : L.get(k));      // hier geändert → hier gewinnt
+  }
+  for (const x of local) { const k = idOf(x); if (!S.has(k) && !B.has(k)) out.push(x); } // hier neu
+  return out;
+}
+function mergeSettings(base, local, server) {
+  base = base || {}; local = local || {}; server = server || {};
+  const out = {};
+  for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {
+    if (k === 'sources') out[k] = mergeList(base.sources || [], local.sources || [], server.sources || [], (s) => s.key);
+    else if (k === 'tasks') out[k] = mergeList(base.tasks || [], local.tasks || [], server.tasks || [], (t) => t.id);
+    else out[k] = sameJson(local[k], base[k]) ? server[k] : local[k];
+  }
+  return out;
+}
+
 const Sync = {
   pb: null,
+  base: store.get('kk.settingsBase', null),
+  ready: false,
+  _dirty: store.get('kk.settingsDirty', false),
   url: '',
   familyId: store.get('kk.familyId', null),
   settingsStamp: store.get('kk.settingsStamp', ''),
@@ -86,6 +121,7 @@ const Sync = {
     if (this.pb) this.pb.authStore.clear();
     this.familyId = null; store.set('kk.familyId', null);
     this.settingsStamp = ''; store.set('kk.settingsStamp', '');
+    this.ready = false; this.setBase(null); this.setDirty(false);
     store.set('kk.complSince', '');
     this.status = 'aus';
   },
@@ -97,7 +133,10 @@ const Sync = {
   /* ---------- Start nach Anmeldung ---------- */
   async start() {
     await this.loadServerConfig();
+    this.ready = false;
     await this.bootstrapFamily();
+    this.ready = true;
+    if (this._dirty) await this.pushSettings();
     await this.fullSync();
     this.startRealtime();
     clearInterval(this._loop);
@@ -125,17 +164,29 @@ const Sync = {
     if (!serverHasData) {
       const body = { owner: this.userId, settings };
       fam = fam ? await this.pb.collection('families').update(fam.id, { settings }) : await this.pb.collection('families').create(body);
+      this.setBase(fam.settings); this.setDirty(false);
     } else {
+      // Ohne gemeinsamen Stand (erste Anmeldung, ältere Version) ist der Server maßgeblich.
+      // Sonst bleiben Änderungen, die dieses Gerät offline gemacht hat, erhalten (setDirty → später hochladen).
+      if (!this.base) this.setDirty(false);
       this.applyRemoteSettings(fam);
     }
     this.familyId = fam.id; store.set('kk.familyId', fam.id);
     this.settingsStamp = fam.updated; store.set('kk.settingsStamp', fam.updated);
   },
 
+  setBase(s) { this.base = s ? cloneJson(s) : null; store.set('kk.settingsBase', this.base); },
+  setDirty(d) { this._dirty = d; store.set('kk.settingsDirty', d); },
+
   applyRemoteSettings(fam) {
     const oldSources = JSON.stringify(settings.sources.map((s) => s.key + (s.enabled === false ? '-' : '+')));
     const oldShorts = settings.hideShorts;
-    settings = Object.assign({}, DEFAULTS, fam.settings || {});
+    const server = fam.settings || {};
+    // Eigene, noch nicht hochgeladene Änderungen nicht verwerfen, sondern einmischen
+    const next = this._dirty && this.base ? mergeSettings(this.base, settings, server) : server;
+    this.setBase(server);
+    if (this._dirty && sameJson(next, server)) this.setDirty(false);
+    settings = Object.assign({}, DEFAULTS, next);
     store.set('kk.settings', settings); // nicht zurückschicken
     this.settingsStamp = fam.updated; store.set('kk.settingsStamp', fam.updated);
     const newSources = JSON.stringify(settings.sources.map((s) => s.key + (s.enabled === false ? '-' : '+')));
@@ -146,15 +197,25 @@ const Sync = {
 
   /* ---------- Einstellungen hochladen (gebündelt) ---------- */
   queueSettingsPush() {
-    if (!this.loggedIn || !this.familyId) return;
+    if (!this.pb || !this.pb.authStore.isValid) return;
+    this.setDirty(true);
+    if (!this.ready || !this.familyId) return; // wird nach dem Start hochgeladen
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => this.pushSettings(), 800);
   },
   async pushSettings() {
-    if (!this.loggedIn || !this.familyId) return;
+    clearTimeout(this._pushTimer); this._pushTimer = null;
+    if (!this.loggedIn || !this.familyId || !this.ready) return;
+    const col = this.pb.collection('families');
     try {
-      const r = await this.pb.collection('families').update(this.familyId, { settings });
-      this.settingsStamp = r.updated; store.set('kk.settingsStamp', r.updated);
+      // Hat ein anderes Gerät inzwischen etwas geändert? Dann zusammenführen statt überschreiben.
+      const fam = await col.getOne(this.familyId);
+      let next = settings;
+      if (fam.updated !== this.settingsStamp) next = mergeSettings(this.base || fam.settings, settings, fam.settings || {});
+      const r = sameJson(next, fam.settings) ? fam : await col.update(this.familyId, { settings: next });
+      this.setDirty(false);
+      if (!sameJson(next, settings)) this.applyRemoteSettings(r); // Änderungen der anderen übernehmen
+      else { this.setBase(r.settings); this.settingsStamp = r.updated; store.set('kk.settingsStamp', r.updated); }
       this.markSynced();
     } catch (e) { this.markError(e); }
   },
@@ -342,6 +403,7 @@ const Sync = {
     try {
       const fam = await this.pb.collection('families').getOne(this.familyId);
       if (fam.updated !== this.settingsStamp) this.applyRemoteSettings(fam);
+      if (this._dirty) await this.pushSettings();
       await this.pushCompletions();
       await this.pullCompletions();
       await this.pushUsage();
@@ -358,6 +420,15 @@ const Sync = {
   async tick() {
     if (!this.loggedIn || !navigator.onLine) return;
     if (!this._subscribed) this.startRealtime();
+    // Falls Echtzeit-Nachrichten verloren gingen (Handy im Standby): Einstellungen jede Minute prüfen
+    if (this.familyId && this.ready && Date.now() - (this._famCheck || 0) > 60000) {
+      this._famCheck = Date.now();
+      try {
+        const fam = await this.pb.collection('families').getOne(this.familyId);
+        if (fam.updated !== this.settingsStamp) this.applyRemoteSettings(fam);
+      } catch (e) { this.markError(e); }
+    }
+    if (this._dirty && !this._pushTimer) await this.pushSettings();
     if (day.dirty) await this.pushUsage();
     if (completions.some((c) => c.local)) await this.pushCompletions();
     try { await this.pullUsage(); updateTimers(); } catch (e) { this.markError(e); }

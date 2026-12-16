@@ -318,8 +318,11 @@ const Call = {
     this.remote = new MediaStream();
     pc.ontrack = (e) => {
       this.remote.addTrack(e.track);
-      if (this.role === 'parent') { const v = $('#call-remote'); v.srcObject = this.remote; v.play().catch(() => {}); }
-      else { const a = $('#kid-call-audio'); a.srcObject = this.remote; $('#kid-call-video').srcObject = this.remote; }
+      if (this.role === 'parent') {
+        const v = $('#call-remote'); v.removeAttribute('src'); v.srcObject = this.remote;
+        v.play().then(() => { $('#call-play').hidden = true; }).catch(() => { $('#call-play').hidden = false; });
+      }
+      else { const a = $('#kid-call-audio'); a.removeAttribute('src'); a.srcObject = this.remote; $('#kid-call-video').srcObject = this.remote; }
     };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
@@ -335,12 +338,13 @@ const Call = {
     if (!Sync.loggedIn) return toast('Dafür braucht es ein Elternkonto.');
     if (!window.RTCPeerConnection) return toast('Dieser Browser unterstützt keine Videoverbindung.');
     if (this.pc) this.end('');
+    unlockMedia($('#call-remote')); // noch im Fingertipp: Wiedergabe mit Ton freischalten (Safari/Chrome)
     this.role = 'parent'; this.id = uid(); this.peer = peerId; this.caps = null; this.answered = false;
     this.state = { talk: false, show: false };
     $('#call-title').textContent = Live.nameOf(peerId);
     $('#call-modal').hidden = false; $('#call-ph').hidden = false; $('#call-ph').textContent = '⏳ Verbinde …';
     this.parentButtons();
-    if (talk) this.toggleTalk().catch(() => {}); // Mikrofon gleich anfragen (Fingertipp ist noch „frisch“)
+    if (talk) this.toggleTalk().catch((e) => micError(e)); // Mikrofon gleich anfragen (Fingertipp ist noch „frisch“)
 
     try {
       const pc = this.pc = this.newPc(await this.iceServers());
@@ -370,8 +374,13 @@ const Call = {
     if (s === 'connected') {
       const cam = this.caps ? this.caps.cam : true;
       $('#call-ph').hidden = cam;
+      const c = this.caps || {};
+      $('#call-note').textContent = c.mic === false
+        ? (c.app ? '🔇 Mikrofon am Kindergerät nicht freigegeben – dort im Elternbereich „Kamera & Mikrofon erlauben“ tippen. Sprechen geht trotzdem.'
+          : '🔇 Das Kindergerät gibt sein Mikrofon nicht frei (Browser-Rückfrage abgelehnt oder nicht beantwortet). Sprechen geht trotzdem.')
+        : '';
       if (!cam) $('#call-ph').textContent = this.caps && this.caps.camDenied
-        ? '📷 Kamera auf diesem Gerät nicht freigegeben – im Elternbereich des Kindergeräts „Kamera & Mikrofon erlauben“ tippen.'
+        ? '📷 Kamera auf dem Kindergerät nicht freigegeben – dort im Elternbereich „Kamera & Mikrofon erlauben“ tippen.'
         : '📷 Dieses Gerät hat keine Kamera' + (this.caps && this.caps.mic ? ' – du hörst aber, was dort passiert.' : '. Du kannst trotzdem sprechen.');
     }
   },
@@ -440,9 +449,11 @@ const Call = {
   /** Kamera/Mikro holen, ohne das Kind mit einer Rückfrage zu überraschen. */
   async kidMedia() {
     const res = { audio: null, video: null, camDenied: false };
+    // Im Browser nur auslassen, wenn ausdrücklich verboten. Sonst fragt der Browser ggf. nach
+    // (iPad/Safari merkt sich die Erlaubnis oft nicht – siehe Anleitung).
     const allowed = async (name) => {
       if (window.Native && Native.available) return true; // App gibt nur bereits erteilte Rechte frei
-      try { const p = await navigator.permissions.query({ name }); return p.state === 'granted'; } catch { return true; }
+      try { const p = await navigator.permissions.query({ name }); return p.state !== 'denied'; } catch { return true; }
     };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return res;
     const wantCam = await allowed('camera'); const wantMic = await allowed('microphone');
@@ -455,6 +466,7 @@ const Call = {
     if (s) { res.audio = s.getAudioTracks()[0] || null; res.video = s.getVideoTracks()[0] || null; }
     if (!res.video && wantCam) { const v = await tryGet({ video }); if (v) res.video = v.getVideoTracks()[0]; }
     if (wantCam && !res.video) res.camDenied = false; // keine Kamera vorhanden
+    res.micDenied = !wantMic || !res.audio;
     return res;
   },
 
@@ -481,7 +493,7 @@ const Call = {
       if (this.pc !== pc) return;
       await this.signal(r.from, 'answer', {
         sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
-        caps: { cam: !!media.video, mic: !!media.audio, camDenied: media.camDenied },
+        caps: { cam: !!media.video, mic: !!media.audio, camDenied: media.camDenied, app: !!(window.Native && Native.available) },
       });
       this._lastMsg = Date.now();
       // Ohne Lebenszeichen der Eltern: Kamera nach 25 Sekunden wieder aus
@@ -540,7 +552,7 @@ const Call = {
     this.state = { talk: false, show: false };
     this.tA = this.tV = null;
     if (wasParent) {
-      $('#call-remote').srcObject = null; $('#call-self').srcObject = null;
+      $('#call-remote').srcObject = null; $('#call-self').srcObject = null; $('#call-play').hidden = true; $('#call-note').textContent = '';
       if (msg) { $('#call-status').textContent = ''; $('#call-ph').hidden = false; $('#call-ph').textContent = msg; }
       else $('#call-modal').hidden = true;
       if (screen === 'parent') Live.renderPanel();
@@ -555,9 +567,27 @@ const Call = {
 };
 window.Call = Call;
 
+/* ---------- Wiedergabe mit Ton freischalten ----------
+ * Browser spielen Ton nur ab, wenn die Wiedergabe durch einen Fingertipp gestartet wurde.
+ * Darum wird das jeweilige Element beim ersten Tippen einmal kurz (stumm) gestartet. */
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function unlockMedia(el) {
+  if (!el || el._unlocked || el.srcObject) return;
+  try {
+    el.src = SILENT_WAV;
+    const p = el.play();
+    if (p && p.then) p.then(() => { el._unlocked = true; el.pause(); }).catch(() => {});
+  } catch { /* egal */ }
+}
+function micError(e) {
+  toast(e && e.name === 'NotAllowedError' ? '🎙️ Mikrofon nicht erlaubt – bitte in den Browser-Einstellungen für diese Seite erlauben.' : '🎙️ Kein Zugriff aufs Mikrofon', 5000);
+}
+['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => unlockMedia($('#kid-call-audio')), { capture: true }));
+
 /* ---------- Bedienung ---------- */
 $('#call-end').addEventListener('click', () => { Call.end(''); $('#call-modal').hidden = true; });
-$('#call-talk').addEventListener('click', () => Call.pc && Call.toggleTalk().catch(() => toast('Kein Zugriff aufs Mikrofon')));
+$('#call-talk').addEventListener('click', () => Call.pc && Call.toggleTalk().catch((e) => micError(e)));
+$('#call-play').addEventListener('click', () => { const v = $('#call-remote'); v.muted = false; v.play().then(() => { $('#call-play').hidden = true; }).catch(() => {}); Call.parentButtons(); });
 $('#call-cam').addEventListener('click', () => Call.pc && Call.toggleCam().catch(() => toast('Kein Zugriff auf die Kamera')));
 $('#call-listen').addEventListener('click', () => { const v = $('#call-remote'); v.muted = !v.muted; v.play().catch(() => {}); Call.parentButtons(); });
 $('#kid-call-tap').addEventListener('click', () => Call.kidOverlay());

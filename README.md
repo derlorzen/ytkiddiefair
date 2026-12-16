@@ -114,6 +114,10 @@ Auf Android und Fire besser die Android-App (unten) nutzen.
 
 ## Live-Ansicht, Verlauf, Kamera und Sprechen
 
+Die Android-App zeigt dieselbe Web-App wie der Browser, hat aber einen eigenen Speicher: In der App
+und im Browser muss man sich jeweils einmal mit dem Elternkonto anmelden. Welche Geräte angemeldet sind,
+zeigt „👀 Jetzt gerade“.
+
 Im Elternbereich (mit Elternkonto) zeigt **„👀 Jetzt gerade“** für jedes Kindergerät, was gerade läuft
 (Video, Kanal, seit wann, pausiert), wie viel Zeit heute noch übrig ist und wie viel auf welchem Gerät
 geschaut wurde. Geräte lassen sich mit ✏️ benennen. **„🕘 Verlauf“** listet, was wann wie lange
@@ -133,8 +137,10 @@ mit dem Kind sprechen oder sich zeigen. Solange Mama oder Papa sprechen, hält d
   lässt sich nicht aufwecken.
 - **Fire TV** hat keine Kamera und kein Mikrofon. Dort kannst du nur sprechen, dein Kind hört dich über
   den Fernseher.
-- **iPad:** Safari fragt je nach iOS-Version bei jedem Start der App erneut nach der Kamera. Dann muss
-  einmal „Erlauben“ getippt werden.
+- **Kindergerät im Browser (z. B. iPad):** Der Browser fragt beim Einschalten der Kamera ggf. auf dem
+  Kindergerät nach. Damit das entfällt, auf dem iPad *Einstellungen → Apps → Safari → Kamera* und
+  *→ Mikrofon* auf „Erlauben“ stellen. Wird die Rückfrage abgelehnt, zeigt das Elterngerät das an.
+  Sprechen geht dann trotzdem.
 
 **Von unterwegs:** Im selben WLAN klappt die Verbindung immer. Über Mobilfunk scheitert sie manchmal an
 den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:

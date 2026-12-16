@@ -310,6 +310,9 @@ details summary { cursor: pointer; font-weight: 700; }
 .call-stage #call-remote { width: 100%; height: 100%; object-fit: contain; }
 .call-ph { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #d9d3e2; background: #000; }
 #call-self { position: absolute; right: 10px; bottom: 10px; width: 26%; max-width: 180px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .7); transform: scaleX(-1); }
+.call-play { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+.call-note { margin: 0; color: #ffd27a; font-size: 15px; }
+.call-note:empty { display: none; }
 .call-bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .call-bar .btn { background: #34303e; color: #fff; }
 .call-bar .btn.active { background: var(--teal); }
