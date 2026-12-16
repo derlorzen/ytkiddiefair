@@ -45,12 +45,22 @@
     <section class="screen" id="screen-player" hidden>
       <div class="player-wrap" id="player-wrap">
         <div id="yt-player"></div>
+        <div class="player-cover" id="player-cover" hidden><img alt=""></div>
         <div class="shield" id="shield"></div>
         <div class="block block-top"></div>
         <div class="block block-br"></div>
-        <div class="paused-overlay" id="paused-overlay" hidden><span>▶</span></div>
+        <div class="paused-overlay" id="paused-overlay" hidden>
+          <span>▶</span>
+          <div class="po-bar">
+            <button class="btn big" id="po-back">⬅️ Zurück</button>
+            <button class="btn big fs-only" id="po-fs">⛶ Vollbild beenden</button>
+          </div>
+        </div>
         <div class="upnext" id="upnext" hidden>
-          <h2>Was möchtest du als Nächstes sehen?</h2>
+          <div class="upnext-head">
+            <button class="btn big" id="upnext-back">⬅️ Zurück</button>
+            <h2>Was möchtest du als Nächstes sehen?</h2>
+          </div>
           <div class="grid small" id="upnext-grid"></div>
         </div>
       </div>

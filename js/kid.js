@@ -51,13 +51,19 @@ $('#btn-open-parent').addEventListener('click', openParent);
 /* ================================================================
  * Player
  * ================================================================ */
-let player = null, playerState = -1, playingNow = null;
+let player = null, playerState = -1, playingNow = null, coverTimer = null;
 
 function playVideo(id, src) {
   if (!inAllowedWindow()) return show('bedtime');
   if (remainingSec() <= 0) return show('tasks');
   playingNow = { id, src };
   show('player');
+  // Bis das neue Video läuft: Vorschaubild statt des letzten Bildes vom alten Video
+  const cover = $('#player-cover');
+  cover.querySelector('img').src = thumbUrl(id, 'hqdefault');
+  cover.hidden = false;
+  clearTimeout(coverTimer);
+  coverTimer = setTimeout(() => { cover.hidden = true; }, 4000); // z. B. iPad: Start erst nach Tippen
   $('#upnext').hidden = true;
   $('#paused-overlay').hidden = true;
   // Bis zum ersten Abspielen darf das Kind direkt aufs Video tippen
@@ -92,6 +98,7 @@ function onPlayerState(e) {
     if (remainingSec() <= 0) { player.pauseVideo(); return show('tasks'); }
     if (window.Live) Live.onPlaying();
     $('#shield').classList.remove('passthrough');
+    clearTimeout(coverTimer); $('#player-cover').hidden = true;
     $('#paused-overlay').hidden = true;
     $('#upnext').hidden = true;
     $('#btn-playpause').textContent = '⏸️';
@@ -136,17 +143,32 @@ function stopPlayer() {
   if (window.Live) { Live.current = null; Live.pushWatch(); }
   try { player && player.stopVideo(); } catch { /* egal */ }
   playerState = -1;
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  exitFullscreen();
+  clearTimeout(coverTimer); $('#player-cover').hidden = true;
 }
 
 $('#shield').addEventListener('click', togglePlay);
 $('#btn-playpause').addEventListener('click', togglePlay);
 $('#btn-back').addEventListener('click', goKidHome);
+/* Vollbild: Steuerung liegt dann im Video (Pause-Ansicht und „Als Nächstes“) */
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+function exitFullscreen() {
+  if (!fsElement()) return;
+  const f = document.exitFullscreen || document.webkitExitFullscreen;
+  try { const r = f && f.call(document); if (r && r.catch) r.catch(() => {}); } catch { /* egal */ }
+}
 $('#btn-fullscreen').addEventListener('click', () => {
   const w = $('#player-wrap');
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else (w.requestFullscreen || w.webkitRequestFullscreen || (() => {})).call(w);
+  if (fsElement()) return exitFullscreen();
+  const f = w.requestFullscreen || w.webkitRequestFullscreen;
+  try { const r = f && f.call(w); if (r && r.catch) r.catch(() => {}); } catch { /* egal */ }
 });
+const onFsChange = () => $('#player-wrap').classList.toggle('is-fs', !!fsElement());
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
+$('#po-back').addEventListener('click', (e) => { e.stopPropagation(); exitFullscreen(); goKidHome(); });
+$('#po-fs').addEventListener('click', (e) => { e.stopPropagation(); exitFullscreen(); });
+$('#upnext-back').addEventListener('click', () => { exitFullscreen(); goKidHome(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'player') { try { player.pauseVideo(); } catch { /* egal */ } saveDay(); }
 });
