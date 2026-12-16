@@ -154,6 +154,33 @@
     </div>
   </div>
 
+  <!-- Eltern: Kamera des Kindergeräts / Sprechen -->
+  <div class="modal" id="call-modal" hidden>
+    <div class="call-card">
+      <header><b id="call-title"></b><span class="call-status" id="call-status"></span></header>
+      <div class="call-stage">
+        <video id="call-remote" autoplay playsinline></video>
+        <div class="call-ph" id="call-ph"></div>
+        <video id="call-self" autoplay playsinline muted hidden></video>
+      </div>
+      <div class="call-bar">
+        <button class="btn" id="call-listen">🔊 Ton an</button>
+        <button class="btn" id="call-talk">🎙️ Sprechen</button>
+        <button class="btn" id="call-cam">📷 Mich zeigen</button>
+        <button class="btn danger" id="call-end">Beenden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kind: Hinweis, dass die Kamera an ist, und Anruf-Ansicht -->
+  <div class="kid-call-badge" id="kid-call-badge" hidden></div>
+  <div class="kid-call" id="kid-call" hidden>
+    <video id="kid-call-video" autoplay playsinline muted hidden></video>
+    <div class="kid-call-avatar" id="kid-call-avatar"><div class="big-emoji">📞</div><h1>Mama oder Papa sprechen mit dir</h1></div>
+    <button class="btn primary big" id="kid-call-tap" hidden>🔊 Hier tippen zum Hören</button>
+    <audio id="kid-call-audio" autoplay></audio>
+  </div>
+
   <div class="celebrate" id="celebrate" hidden></div>
   <div class="toast" id="toast" hidden></div>
 
@@ -164,6 +191,7 @@
   <script src="js/kid.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/native.js"></script>
+  <script src="js/live.js"></script>
   <script src="js/suggestions.js"></script>
   <script src="js/parent.js"></script>
 </body>

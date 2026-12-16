@@ -80,7 +80,9 @@ const Sync = {
   },
 
   async logout() {
+    if (window.Call && Call.pc) Call.end('');
     this.stopRealtime();
+    if (window.Live) { Live.devices = {}; Live.recId = null; store.set('kk.devRec', null); }
     if (this.pb) this.pb.authStore.clear();
     this.familyId = null; store.set('kk.familyId', null);
     this.settingsStamp = ''; store.set('kk.settingsStamp', '');
@@ -322,6 +324,7 @@ const Sync = {
       this.mergeCompletion(e.record);
     }).catch(() => { this._subscribed = false; });
     pb.collection('usage').subscribe('*', (e) => this.onUsageEvent(e)).catch(() => {});
+    if (window.Live) Live.onRealtime(pb);
     pb.collection('families').subscribe('*', (e) => {
       if (e.action === 'update' && e.record.updated !== this.settingsStamp) this.applyRemoteSettings(e.record);
     }).catch(() => {});
@@ -343,6 +346,7 @@ const Sync = {
       await this.pullCompletions();
       await this.pushUsage();
       await this.pullUsage();
+      if (window.Live) await Live.sync();
       this.markSynced();
       rerender();
     } catch (e) {
@@ -357,6 +361,7 @@ const Sync = {
     if (day.dirty) await this.pushUsage();
     if (completions.some((c) => c.local)) await this.pushCompletions();
     try { await this.pullUsage(); updateTimers(); } catch (e) { this.markError(e); }
+    if (window.Live) Live.tick();
   },
 
   markSynced() { this.lastSync = new Date(); this.status = 'ok'; },

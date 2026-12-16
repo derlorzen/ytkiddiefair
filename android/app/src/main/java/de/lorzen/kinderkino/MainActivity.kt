@@ -16,7 +16,10 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.Manifest
+import android.content.pm.PackageManager
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -161,6 +164,11 @@ class MainActivity : Activity() {
                 customCallback?.onCustomViewHidden()
                 customCallback = null
             }
+
+            /** Kamera/Mikrofon für die Eltern-Verbindung – nur für die eigene Kinderkino-Seite. */
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread { handleMediaRequest(request) }
+            }
         }
         web.webChromeClient = chromeClient
     }
@@ -177,6 +185,46 @@ class MainActivity : Activity() {
         offline.visibility = View.GONE
         web.loadUrl(serverUrl)
         web.requestFocus()
+    }
+
+    /* ---------- Kamera & Mikrofon ---------- */
+    private var pendingMedia: PermissionRequest? = null
+    /** Nur kurz nach „Kamera & Mikrofon erlauben“ im Elternbereich darf Android nachfragen. */
+    var allowMediaPromptUntil = 0L
+
+    private fun androidPerm(res: String) =
+        if (res == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO
+
+    fun hasPerm(p: String) = Build.VERSION.SDK_INT < 23 || checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    private fun handleMediaRequest(request: PermissionRequest) {
+        if (request.origin.host != serverHost) { request.deny(); return }
+        val want = request.resources.filter {
+            it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE
+        }
+        if (want.isEmpty()) { request.deny(); return }
+        val missing = want.map { androidPerm(it) }.filter { !hasPerm(it) }
+        if (missing.isNotEmpty() && Build.VERSION.SDK_INT >= 23 && System.currentTimeMillis() < allowMediaPromptUntil) {
+            pendingMedia?.deny()
+            pendingMedia = request
+            requestPermissions(missing.toTypedArray(), REQ_MEDIA)
+            return
+        }
+        grantGranted(request, want)
+    }
+
+    private fun grantGranted(request: PermissionRequest, want: List<String>) {
+        val ok = want.filter { hasPerm(androidPerm(it)) }
+        if (ok.isEmpty()) request.deny() else request.grant(ok.toTypedArray())
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MEDIA) return
+        val req = pendingMedia ?: return
+        pendingMedia = null
+        allowMediaPromptUntil = 0L
+        grantGranted(req, req.resources.toList())
     }
 
     /** Bildschirm wach halten, solange ein Video läuft (wird von der Web-App gesteuert). */
@@ -262,5 +310,9 @@ class MainActivity : Activity() {
         retry?.let { handler.removeCallbacks(it) }
         web.destroy()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val REQ_MEDIA = 42
     }
 }

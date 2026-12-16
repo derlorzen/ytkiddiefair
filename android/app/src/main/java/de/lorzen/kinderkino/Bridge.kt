@@ -68,6 +68,8 @@ class Bridge(private val activity: MainActivity) {
             "openHomeSettings" -> { open(Intent(Settings.ACTION_HOME_SETTINGS)); true }
             "removeDeviceOwner" -> { k.removeDeviceOwner(); status() }
             "reload" -> { activity.reload(); true }
+            "mediaStatus" -> mediaStatus()
+            "mediaPermission" -> { activity.allowMediaPromptUntil = System.currentTimeMillis() + 60_000; mediaStatus() }
             else -> return error(id, "unknown command")
         }
         return JSONObject().put("id", id).put("ok", true).put("data", data).toString()
@@ -85,6 +87,14 @@ class Bridge(private val activity: MainActivity) {
             .put("defaultHome", k.isDefaultHome)
             .put("sdk", android.os.Build.VERSION.SDK_INT)
             .put("model", android.os.Build.MODEL)
+    }
+
+    private fun mediaStatus(): JSONObject {
+        val pm = activity.packageManager
+        return JSONObject()
+            .put("camera", activity.hasPerm(android.Manifest.permission.CAMERA))
+            .put("mic", activity.hasPerm(android.Manifest.permission.RECORD_AUDIO))
+            .put("hasCamera", pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY))
     }
 
     private fun open(intent: Intent) {

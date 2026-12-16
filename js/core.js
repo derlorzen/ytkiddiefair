@@ -201,6 +201,7 @@ function show(name) {
   updateTimers();
   window.scrollTo(0, 0);
   if (typeof tvAutoFocus === 'function') tvAutoFocus();
+  if (window.Live) Live.reportSoon();
 }
 
 /** Startansicht für dieses Gerät. */

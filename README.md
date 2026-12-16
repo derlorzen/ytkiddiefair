@@ -112,6 +112,38 @@ Beim ersten Start „Mit Elternkonto anmelden“ wählen und angeben, ob das Ger
 Damit das Kind die App nicht verlässt: **iPad**: *Geführter Zugriff* (Einstellungen → Bedienungshilfen).
 Auf Android und Fire besser die Android-App (unten) nutzen.
 
+## Live-Ansicht, Verlauf, Kamera und Sprechen
+
+Im Elternbereich (mit Elternkonto) zeigt **„👀 Jetzt gerade“** für jedes Kindergerät, was gerade läuft
+(Video, Kanal, seit wann, pausiert), wie viel Zeit heute noch übrig ist und wie viel auf welchem Gerät
+geschaut wurde. Geräte lassen sich mit ✏️ benennen. **„🕘 Verlauf“** listet, was wann wie lange
+angesehen wurde (die letzten 7 Tage auswählbar, gespeichert 180 Tage).
+
+**📹 Kamera ansehen / 🎙️ Sprechen:** Eltern sehen und hören, was vor dem Kindergerät passiert, und können
+mit dem Kind sprechen oder sich zeigen. Solange Mama oder Papa sprechen, hält das Video an.
+
+- Auf dem Kindergerät erscheint dabei **immer** oben der rote Hinweis „📹 Mama oder Papa schauen zu“.
+  Das ist bewusst nicht abschaltbar.
+- Bild und Ton gehen direkt von Gerät zu Gerät (WebRTC, verschlüsselt). Der Server vermittelt nur den
+  Verbindungsaufbau und speichert nichts davon.
+- **Einmal vorbereiten:** Auf dem Kindergerät den Elternbereich öffnen und
+  **„📷 Kamera & Mikrofon erlauben“** tippen. Danach fragt das Gerät nicht mehr nach, und das Kind
+  muss nichts bestätigen.
+- Kinderkino muss auf dem Kindergerät geöffnet sein und der Bildschirm an. Ein ausgeschaltetes Tablet
+  lässt sich nicht aufwecken.
+- **Fire TV** hat keine Kamera und kein Mikrofon. Dort kannst du nur sprechen, dein Kind hört dich über
+  den Fernseher.
+- **iPad:** Safari fragt je nach iOS-Version bei jedem Start der App erneut nach der Kamera. Dann muss
+  einmal „Erlauben“ getippt werden.
+
+**Von unterwegs:** Im selben WLAN klappt die Verbindung immer. Über Mobilfunk scheitert sie manchmal an
+den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
+
+| Variable | Bedeutung |
+|---|---|
+| `KK_CF_TURN_KEY_ID`, `KK_CF_TURN_TOKEN` | Cloudflare Realtime TURN (kostenloses Kontingent, im Cloudflare-Dashboard unter „Realtime → TURN“) |
+| `KK_TURN_URLS`, `KK_TURN_USER`, `KK_TURN_PASS` | eigener TURN-Server, z. B. coturn (`turn:turn.example.de:3478`) |
+
 ## Android-App (Tablet, Fire-Tablet, Fire TV)
 
 Die App unter `android/` ist eine schlanke Hülle um diese Web-App. Sie bringt Werbefilter, Sperrmodus,
@@ -162,11 +194,12 @@ deinstalliert werden.
 - `js/suggestions.js`: Liste und Filter für die Kanal-Vorschläge
 - `js/parent.js`: Elternbereich, Anmeldung, App-Start
 - `js/native.js`: Brücke zur Android-App, Fernbedienung (TV)
+- `js/live.js`: Live-Ansicht, Verlauf, Kamera und Sprechen (WebRTC)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
 - `downloads/kinderkino.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
-- `server/pb_hooks/`: Begrenzung der Registrierung
+- `server/pb_hooks/`: Begrenzung der Registrierung, YouTube-Proxy, Verbindungsserver und Aufräumen
 - `Dockerfile`, `docker-compose.yml`, `server/entrypoint.sh`: Server und App in einem Container
 - `vendor/pocketbase.umd.js`: PocketBase-JS-SDK 0.29.0 (MIT-Lizenz)
 - `sw.js`, `manifest.webmanifest`, `icons/`: Offline-Start und Installierbarkeit

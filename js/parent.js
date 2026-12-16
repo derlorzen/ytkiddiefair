@@ -61,6 +61,8 @@ function renderParent() {
   $('#parent-body').innerHTML = `
   ${reqPanel}
 
+  ${Live.panelHtml()}
+
   <section class="panel">
     <h2>📊 Heute ${Sync.loggedIn ? `<small class="muted">(${devices} ${devices === 1 ? 'Gerät' : 'Geräte'})</small>` : ''}</h2>
     <div class="stats">
@@ -151,6 +153,13 @@ function renderParent() {
     <div class="row"><button class="btn" data-act="change-pin">🔑 PIN ändern</button></div>
   </section>
 
+  ${Sync.loggedIn && device.role === 'kid' ? `<section class="panel" id="media-panel">
+    <h2>📷 Kamera &amp; Mikrofon für Eltern</h2>
+    <p class="hint">Damit du von deinem Handy aus sehen kannst, was hier passiert, und mit deinem Kind sprechen kannst.
+      Einmal hier erlauben – dann muss dein Kind später nichts bestätigen. Solange die Kamera an ist, sieht dein Kind oben einen Hinweis.</p>
+    <div class="row"><button class="btn" data-act="media-allow">📷 Kamera &amp; Mikrofon erlauben</button><span class="hint" id="media-state"></span></div>
+  </section>` : ''}
+
   ${Native.available ? '<section class="panel" id="native-panel"><h2>📱 Kinderkino-App auf diesem Gerät</h2><p class="hint">Lade …</p></section>' : ''}
   ${!Native.available && /Android/i.test(navigator.userAgent) ? `<section class="panel">
     <h2>📲 Kinderkino als Android-App</h2>
@@ -173,6 +182,19 @@ function renderParent() {
     </div>
   </section>`}`;
   renderNativePanel();
+  Live.renderPanel();
+  Live.renderHistory();
+  renderMediaState();
+}
+
+/** Kindergerät: Sind Kamera und Mikrofon schon freigegeben? */
+async function renderMediaState() {
+  const el = $('#media-state'); if (!el) return;
+  const q = async (name) => { try { return (await navigator.permissions.query({ name })).state; } catch { return '?'; } };
+  let cam = await q('camera'), mic = await q('microphone');
+  if (Native.available) { try { const st = await Native.call('mediaStatus'); cam = st.camera ? 'granted' : 'prompt'; mic = st.mic ? 'granted' : 'prompt'; } catch { /* alte App */ } }
+  const t = (s) => (s === 'granted' ? '✅' : s === 'denied' ? '⛔' : s === '?' ? '–' : '❔');
+  el.textContent = `Kamera ${t(cam)} · Mikrofon ${t(mic)}`;
 }
 
 /** Bereich für die Android-App: Kiosk-Status und Freigabe für Eltern. */
@@ -293,8 +315,26 @@ parentBody.addEventListener('click', async (e) => {
     settings.interests = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
     saveSettings(); return renderParent();
   }
+  if (b.dataset.hday) { Live.historyDay = b.dataset.hday; return Live.renderHistory(); }
   const act = b.dataset.act;
   if (act === 'adopt') return adoptSuggestion(b);
+  if (act === 'call-watch' || act === 'call-talk') return Call.start(b.closest('[data-dev]').dataset.dev, act === 'call-talk');
+  if (act === 'call-open') { $('#call-modal').hidden = false; return; }
+  if (act === 'rename-dev') {
+    const id = b.closest('[data-dev]').dataset.dev;
+    const name = prompt('Name für dieses Gerät (z. B. „iPad Kinderzimmer“):', Live.nameOf(id));
+    if (name && name.trim()) { try { await Live.rename(id, name.trim()); } catch { toast('Keine Verbindung zum Server'); } Live.renderPanel(); }
+    return;
+  }
+  if (act === 'media-allow') {
+    try {
+      if (Native.available) { const r = await Native.call('mediaPermission'); if (r && r.camera === false && r.mic === false) throw new Error('abgelehnt'); }
+      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+      s.getTracks().forEach((t) => t.stop());
+      toast('Erlaubt ✔');
+    } catch (err) { toast('Nicht erlaubt oder keine Kamera vorhanden (' + err.message + ')', 4000); }
+    return renderMediaState();
+  }
   const row = b.closest('[data-key]');
   const src = row && settings.sources.find((x) => x.key === row.dataset.key);
 

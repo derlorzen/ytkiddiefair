@@ -87,8 +87,10 @@ function onPlayerState(e) {
   const YTS = window.YT.PlayerState;
   if (screen !== 'player') { try { player.stopVideo(); } catch { /* egal */ } return; }
   nativeKeepAwake(playerState === YTS.PLAYING || playerState === YTS.BUFFERING);
+  if (window.Live) Live.reportSoon();
   if (playerState === YTS.PLAYING) {
     if (remainingSec() <= 0) { player.pauseVideo(); return show('tasks'); }
+    if (window.Live) Live.onPlaying();
     $('#shield').classList.remove('passthrough');
     $('#paused-overlay').hidden = true;
     $('#upnext').hidden = true;
@@ -130,7 +132,8 @@ function togglePlay() {
   else show('tasks');
 }
 function stopPlayer() {
-  nativeKeepAwake(false);
+  nativeKeepAwake(!!(window.Call && Call.pc));
+  if (window.Live) { Live.current = null; Live.pushWatch(); }
   try { player && player.stopVideo(); } catch { /* egal */ }
   playerState = -1;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -157,6 +160,7 @@ setInterval(() => {
 
   if (screen === 'player' && window.YT && playerState === YT.PlayerState.PLAYING && !document.hidden) {
     addUsedSec(1);
+    if (window.Live) Live.tickPlaying();
     if (day.usedSec % 5 === 0) saveDay();
     const rem = remainingSec();
     if (rem === 120) toast('Noch 2 Minuten ⏳');

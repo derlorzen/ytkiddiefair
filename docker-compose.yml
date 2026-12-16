@@ -11,6 +11,12 @@ services:
       - PB_ADMIN_EMAIL=${PB_ADMIN_EMAIL:-}
       - PB_ADMIN_PASSWORD=${PB_ADMIN_PASSWORD:-}
       - YT_API_KEY=${YT_API_KEY:-}
+      # Optional für Kamera/Sprechen von unterwegs (siehe README)
+      - KK_TURN_URLS=${KK_TURN_URLS:-}
+      - KK_TURN_USER=${KK_TURN_USER:-}
+      - KK_TURN_PASS=${KK_TURN_PASS:-}
+      - KK_CF_TURN_KEY_ID=${KK_CF_TURN_KEY_ID:-}
+      - KK_CF_TURN_TOKEN=${KK_CF_TURN_TOKEN:-}
     volumes:
       - pb_data:/pb/pb_data
 
