@@ -210,7 +210,7 @@ const Live = {
     const rem = remainingSec(); const total = totalMinutes();
     const head = `<div class="live-head">
         <div class="live-rem ${rem <= 0 ? 'over' : ''}"><small>Heute noch</small><b>${rem <= 0 ? 'Zeit ist um' : Math.ceil(rem / 60) + ' Min'}</b></div>
-        <div class="live-sub">geschaut ${fmtMin(usedSecToday())} von ${total} Min${!inAllowedWindow() ? ' · gerade keine Video-Zeit' : ''}</div>
+        <div class="live-sub">📺 geschaut ${fmtMin(usedSecToday())} von ${total} Min${!inAllowedWindow() ? ' · gerade keine Video-Zeit' : ''}<br>🎮 Spiele: noch ${Math.ceil(gameRemainingSec() / 60)} von ${gameTotalMinutes()} Min (gespielt ${fmtMin(gameUsedSecToday())})</div>
       </div>`;
 
     if (!this.pb) {

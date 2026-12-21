@@ -152,7 +152,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 
 ## Spiele
 
-Über den 🎮-Knopf auf dem Startbildschirm gibt es fünf eigene Spiele für Kinder ab etwa 5 Jahren, jeweils mit 32 bis 60 Leveln in mehreren Welten:
+Über den 🎮-Knopf auf dem Startbildschirm gibt es acht eigene Spiele für Kinder ab etwa 5 Jahren, jeweils mit 30 bis 60 Leveln in mehreren Welten. Alles funktioniert ohne Lesen: Regeln und Hinweise sind Bilder und werden vorgelesen.
 
 | Spiel | Worum es geht | Level |
 |---|---|---|
@@ -161,11 +161,16 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
 | 🧱 **Klotzkiste** | Fallende Klötze drehen und Reihen füllen, Edelsteine befreien, mit wenigen Klötzen auskommen | 32 |
 | 🧭 **Bruno der Forscher** | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
+| 🦉 **Eulen-Wache** | Impulskontrolle: nur beim richtigen Bild tippen, bei anderen warten; Regelwechsel, Ampel (erst bei Grün) | 30 |
+| 🚂 **Merk-Zug** | Arbeitsgedächtnis: Tiere im Zug merken – vorwärts, fehlendes Tier, nach Wagenfarbe, rückwärts; Länge passt sich an | 30 |
+| 🕵️ **Logik-Detektiv** | Schlussfolgern: Bild-Hinweise anhören und Tiere in Häuser setzen (genau eine Lösung) | 32 |
 
 - Aufgaben werden vorgelesen (🗣️ wiederholt). Im Browser per Web-Sprachausgabe, in der Android-App ab Version 1.2 über die Sprachausgabe des Geräts.
 - Gegen „Sucht“: Jedes Level hat ein klares Ende, Sterne gibt es nur durch Können (keine Zufallsbelohnungen), nach drei geschafften Leveln schlägt das Spiel eine Pause vor.
-- Spielzeit zählt zum Tageslimit. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
+- 🌙 **Ruhe-Ecke:** kurze Atemübung mit Ballon (oben in der Spiele-Übersicht und automatisch beim Pause-Knopf).
+- **Zwei Timer:** Spiele haben ein eigenes Zeitkonto (🎮), getrennt von YouTube (⏳); beide sind im Elternbereich unter Zeitlimit einstellbar. Bonus-Minuten aus Aufgaben gelten wahlweise für beide, nur Videos oder nur Spiele. Unter Heute lässt sich jedes Konto einzeln aufstocken. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
 - Der Fortschritt (Sterne je Level) wird im Konto gespeichert (Collection `progress`) und zwischen den Geräten abgeglichen.
+- **Auswertung** im Elternbereich: Minuten pro Tag (YouTube/Spiele) der letzten 7 Tage und je Spiel ein Vergleich mit der Vorwoche (geschaffte Level, Trefferquote, bei Eulen-Wache Reaktionszeit und vorschnelles Tippen, bei Merk-Zug die Merkspanne). Beobachtungen, keine Diagnose.
 - Die Live-Ansicht zeigt, welches Spiel und Level gerade läuft. Spiele erscheinen auch im Verlauf.
 - Steuerung: Touch auf Tablets und Handys, Pfeiltasten und OK auf der Fire-TV-Fernbedienung, Tastatur im Browser.
 

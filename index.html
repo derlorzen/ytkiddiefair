@@ -79,7 +79,8 @@
       <header class="topbar">
         <button class="icon-btn" data-go="home" aria-label="Zurück">⬅️</button>
         <h1 class="topbar-title">🎮 Spiele</h1>
-        <div class="timer"></div>
+        <button class="icon-btn" id="btn-calm" aria-label="Ruhe-Ecke">🌙</button>
+        <div class="timer game-timer"></div>
       </header>
       <main class="games-grid" id="games-grid"></main>
     </section>
@@ -91,7 +92,7 @@
         <h1 class="topbar-title" id="game-title"></h1>
         <button class="icon-btn" id="btn-game-say" aria-label="Nochmal vorlesen">🗣️</button>
         <button class="icon-btn" id="btn-game-sfx" aria-label="Töne an/aus">🔊</button>
-        <div class="timer"></div>
+        <div class="timer game-timer"></div>
       </header>
       <p class="game-hint" id="game-hint" hidden></p>
       <main class="game-stage" id="game-stage"></main>
@@ -251,6 +252,10 @@
   <script src="js/games/buchstaben.js"></script>
   <script src="js/games/klotz.js"></script>
   <script src="js/games/bruno.js"></script>
+  <script src="js/games/eule.js"></script>
+  <script src="js/games/merkzug.js"></script>
+  <script src="js/games/logik.js"></script>
+  <script src="js/games/ruhe.js"></script>
   <script src="js/parent.js"></script>
 </body>
 </html>

@@ -249,7 +249,7 @@ const Sync = {
     if (!this.loggedIn) return;
     const col = this.pb.collection('usage');
     if (day.recordDate !== day.date) day.recordId = null;
-    const body = { used_sec: day.usedSec, extra_min: day.extraMin };
+    const body = { used_sec: day.usedSec, extra_min: day.extraMin, game_sec: day.gameSec, extra_game_min: day.extraGameMin };
     try {
       if (day.recordId) {
         try { await col.update(day.recordId, body); }
@@ -264,11 +264,13 @@ const Sync = {
           r = await col.getFirstListItem(this.pb.filter('day = {:d} && device = {:v}', { d: day.date, v: device.id }));
           day.usedSec = Math.max(day.usedSec, r.used_sec || 0);
           day.extraMin = Math.max(day.extraMin, r.extra_min || 0);
-          r = await col.update(r.id, { used_sec: day.usedSec, extra_min: day.extraMin });
+          day.gameSec = Math.max(day.gameSec, r.game_sec || 0);
+          day.extraGameMin = Math.max(day.extraGameMin, r.extra_game_min || 0);
+          r = await col.update(r.id, { used_sec: day.usedSec, extra_min: day.extraMin, game_sec: day.gameSec, extra_game_min: day.extraGameMin });
         }
         day.recordId = r.id; day.recordDate = day.date;
       }
-      this._lastPushedUsage = { used_sec: day.usedSec, extra_min: day.extraMin };
+      this._lastPushedUsage = { used_sec: day.usedSec, extra_min: day.extraMin, game_sec: day.gameSec, extra_game_min: day.extraGameMin };
       day.dirty = false; saveDay();
       this.markSynced();
     } catch (e) { this.markError(e); }
@@ -278,7 +280,7 @@ const Sync = {
     const rows = await this.pb.collection('usage').getFullList({
       filter: this.pb.filter('day = {:d} && device != {:v}', { d: todayKey(), v: device.id }),
     });
-    others = { date: todayKey(), rows: rows.map((r) => ({ device: r.device, used_sec: r.used_sec || 0, extra_min: r.extra_min || 0 })) };
+    others = { date: todayKey(), rows: rows.map((r) => ({ device: r.device, used_sec: r.used_sec || 0, extra_min: r.extra_min || 0, game_sec: r.game_sec || 0, extra_game_min: r.extra_game_min || 0 })) };
     saveOthers();
   },
 
@@ -287,14 +289,15 @@ const Sync = {
     if (r.device === device.id) {
       // Änderung von außen an der eigenen Zeile (z. B. „Heute zurücksetzen“ vom Eltern-Handy)
       const p = this._lastPushedUsage;
-      if (p && p.used_sec === r.used_sec && p.extra_min === r.extra_min) return;
-      day.usedSec = r.used_sec || 0; day.extraMin = r.extra_min || 0; day.recordId = r.id; day.recordDate = r.day;
-      this._lastPushedUsage = { used_sec: day.usedSec, extra_min: day.extraMin };
+      if (p && p.used_sec === r.used_sec && p.extra_min === r.extra_min && (p.game_sec || 0) === (r.game_sec || 0) && (p.extra_game_min || 0) === (r.extra_game_min || 0)) return;
+      day.usedSec = r.used_sec || 0; day.extraMin = r.extra_min || 0; day.gameSec = r.game_sec || 0; day.extraGameMin = r.extra_game_min || 0;
+      day.recordId = r.id; day.recordDate = r.day;
+      this._lastPushedUsage = { used_sec: day.usedSec, extra_min: day.extraMin, game_sec: day.gameSec, extra_game_min: day.extraGameMin };
       saveDay(); updateTimers(); return;
     }
     if (others.date !== todayKey()) others = { date: todayKey(), rows: [] };
     const i = others.rows.findIndex((x) => x.device === r.device);
-    const row = { device: r.device, used_sec: r.used_sec || 0, extra_min: r.extra_min || 0 };
+    const row = { device: r.device, used_sec: r.used_sec || 0, extra_min: r.extra_min || 0, game_sec: r.game_sec || 0, extra_game_min: r.extra_game_min || 0 };
     if (e.action === 'delete') { if (i >= 0) others.rows.splice(i, 1); } else if (i >= 0) others.rows[i] = row; else others.rows.push(row);
     saveOthers(); updateTimers();
     if (screen === 'parent') rerender();

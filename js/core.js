@@ -73,6 +73,9 @@ const DEFAULTS = {
   pinHash: null,
   childName: '',
   minutesWeekday: 30,
+  gameMinutesWeekday: 20,
+  gameMinutesWeekend: 30,
+  bonusFor: 'both',        // Aufgaben-Minuten gelten für: video | games | both
   minutesWeekend: 45,
   maxBonusPerDay: 30,
   useWindow: false,
@@ -114,9 +117,10 @@ let day = loadDay();
 function loadDay() {
   let d = store.get('kk.day', null);
   if (!d || d.date !== todayKey()) {
-    d = { date: todayKey(), usedSec: 0, extraMin: 0, recordId: null, dirty: false };
+    d = { date: todayKey(), usedSec: 0, extraMin: 0, gameSec: 0, extraGameMin: 0, recordId: null, dirty: false };
     store.set('kk.day', d);
   }
+  d.gameSec = d.gameSec || 0; d.extraGameMin = d.extraGameMin || 0;
   return d;
 }
 const saveDay = () => store.set('kk.day', day);
@@ -139,7 +143,19 @@ function baseMinutes() {
   const wd = new Date().getDay();
   return (wd === 0 || wd === 6) ? settings.minutesWeekend : settings.minutesWeekday;
 }
-const totalMinutes = () => Math.max(0, baseMinutes() + bonusMinToday() + extraMinToday());
+const totalMinutes = () => Math.max(0, baseMinutes() + (settings.bonusFor === 'games' ? 0 : bonusMinToday()) + extraMinToday());
+
+/* Spielzeit: eigenes Konto, unabhängig von YouTube */
+const gameUsedSecToday = () => day.gameSec + othersToday().reduce((a, r) => a + (r.game_sec || 0), 0);
+const gameExtraMinToday = () => day.extraGameMin + othersToday().reduce((a, r) => a + (r.extra_game_min || 0), 0);
+function gameBaseMinutes() {
+  const wd = new Date().getDay();
+  return (wd === 0 || wd === 6) ? settings.gameMinutesWeekend : settings.gameMinutesWeekday;
+}
+const gameTotalMinutes = () => Math.max(0, gameBaseMinutes() + (settings.bonusFor === 'video' ? 0 : bonusMinToday()) + gameExtraMinToday());
+const gameRemainingSec = () => Math.max(0, gameTotalMinutes() * 60 - gameUsedSecToday());
+function addGameSec(n) { day.gameSec += n; day.dirty = true; }
+function addExtraGameMin(n) { day.extraGameMin += n; day.dirty = true; saveDay(); if (window.Sync) Sync.pushUsageSoon(); }
 const remainingSec = () => Math.max(0, totalMinutes() * 60 - usedSecToday());
 
 function addUsedSec(n) { day.usedSec += n; day.dirty = true; }
@@ -231,12 +247,16 @@ function rerender() {
  * Zeitanzeige
  * ================================================================ */
 function updateTimers() {
-  const rem = remainingSec(); const total = Math.max(1, totalMinutes() * 60);
-  const pct = Math.min(100, (rem / total) * 100);
-  const text = rem <= 0 ? 'Zeit ist um' : `noch ${Math.ceil(rem / 60)} Min`;
-  const html = `<span class="t-icon">⏳</span><div class="t-bar"><div class="t-fill" style="width:${pct}%"></div></div><span class="t-text">${text}</span>`;
+  const draw = (rem, totalMin, icon) => {
+    const pct = Math.min(100, (rem / Math.max(1, totalMin * 60)) * 100);
+    const text = rem <= 0 ? 'Zeit ist um' : `noch ${Math.ceil(rem / 60)} Min`;
+    return `<span class="t-icon">${icon}</span><div class="t-bar"><div class="t-fill" style="width:${pct}%"></div></div><span class="t-text">${text}</span>`;
+  };
+  const vRem = remainingSec(), gRem = gameRemainingSec();
+  const vHtml = draw(vRem, totalMinutes(), '⏳'), gHtml = draw(gRem, gameTotalMinutes(), '🎮');
   for (const el of $$('.timer')) {
-    el.innerHTML = html;
+    const game = el.classList.contains('game-timer'); const rem = game ? gRem : vRem;
+    el.innerHTML = game ? gHtml : vHtml;
     el.classList.toggle('is-low', rem > 0 && rem <= 120);
     el.classList.toggle('is-empty', rem <= 0);
   }

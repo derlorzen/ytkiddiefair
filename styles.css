@@ -349,3 +349,4 @@ details summary { cursor: pointer; font-weight: 700; }
   .task-row .field.name { flex-basis: calc(100% - 80px); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.panel h3.sub { margin: 12px 0 6px; font-size: 17px; }

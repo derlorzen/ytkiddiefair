@@ -139,8 +139,53 @@ const GameKit = {
     for (const [k, v] of Object.entries((data && data.stars) || {})) {
       if ((p.stars[k] || 0) < v) { p.stars[k] = v; changed = true; }
     }
+    // Tagesprotokoll: je Tag und Gerät eine Zeile; die weiter fortgeschrittene gewinnt
+    for (const [d, devs] of Object.entries((data && data.log) || {})) {
+      const L = (p.log || (p.log = {}))[d] || (p.log[d] = {});
+      for (const [dev, r] of Object.entries(devs || {})) {
+        const mine = L[dev];
+        if (!mine || (r.sec || 0) + (r.plays || 0) > (mine.sec || 0) + (mine.plays || 0)) { L[dev] = r; changed = true; }
+      }
+    }
     if (changed) store.set('kk.games', this.progress);
     return changed;
+  },
+  dataOf(id) {
+    const p = this.progress[id] || {};
+    const log = {}; const cut = todayKey(new Date(Date.now() - 60 * 86400000));
+    for (const [d, v] of Object.entries(p.log || {})) if (d >= cut) log[d] = v;
+    return { stars: p.stars || {}, log };
+  },
+
+  /* ---------- Auswertung: Messwerte je Tag und Gerät ---------- */
+  statRec(id = this.current && this.current.id) {
+    if (!id) return null;
+    const p = this.progress[id] || (this.progress[id] = { stars: {} });
+    const d = todayKey(); const L = (p.log || (p.log = {}))[d] || (p.log[d] = {});
+    return L[device.id] || (L[device.id] = { plays: 0, wins: 0, sec: 0, stars: 0, m: {} });
+  },
+  track(key, val = 1) {
+    const r = this.statRec(); if (!r) return;
+    if (key.startsWith('max')) r.m[key] = Math.max(r.m[key] || 0, val);
+    else r.m[key] = (r.m[key] || 0) + val;
+    this.saveStatsSoon();
+  },
+  saveStatsSoon() {
+    clearTimeout(this._statT);
+    this._statT = setTimeout(() => { store.set('kk.games', this.progress); if (this.current) this.pushSoon(this.current.id); }, 3000);
+  },
+  /** Summen über einen Zeitraum (Tage als YYYY-MM-DD, inklusive). max…-Werte: Maximum statt Summe. */
+  agg(id, from, to) {
+    const out = { plays: 0, wins: 0, sec: 0, stars: 0, m: {}, days: new Set() };
+    for (const [d, devs] of Object.entries((this.progress[id] && this.progress[id].log) || {})) {
+      if (d < from || d > to) continue;
+      for (const r of Object.values(devs)) {
+        out.plays += r.plays || 0; out.wins += r.wins || 0; out.sec += r.sec || 0; out.stars += r.stars || 0;
+        if (r.sec) out.days.add(d);
+        for (const [k, v] of Object.entries(r.m || {})) out.m[k] = k.startsWith('max') ? Math.max(out.m[k] || 0, v) : (out.m[k] || 0) + v;
+      }
+    }
+    return out;
   },
   pushSoon(id) {
     if (!window.Sync || !Sync.loggedIn) return;
@@ -154,7 +199,7 @@ const GameKit = {
       let rec = null;
       try { rec = await col.getFirstListItem(Sync.pb.filter('game = {:g}', { g: id })); } catch (e) { if (e.status !== 404) throw e; }
       if (rec) this.mergeInto(id, rec.data);
-      const data = { stars: this.stars(id) };
+      const data = this.dataOf(id);
       if (rec) { if (JSON.stringify(rec.data) !== JSON.stringify(data)) await col.update(rec.id, { data }); }
       else await col.create({ owner: Sync.userId, game: id, data });
     } catch (e) { console.warn('Spielstand', e); }
@@ -168,7 +213,8 @@ const GameKit = {
       // Was hier mehr Sterne hat, hochladen
       for (const g of this.games) {
         const r = rows.find((x) => x.game === g.id);
-        if (Object.keys(this.stars(g.id)).length && (!r || JSON.stringify(r.data && r.data.stars) !== JSON.stringify(this.stars(g.id)))) this.push(g.id);
+        const mine = this.dataOf(g.id);
+        if ((Object.keys(mine.stars).length || Object.keys(mine.log).length) && (!r || JSON.stringify(r.data) !== JSON.stringify(mine))) this.push(g.id);
       }
       if (changed && (screen === 'games' || (screen === 'game' && this.mode === 'select'))) this.render();
     } catch (e) { console.warn('Spielstände', e); }
@@ -178,7 +224,7 @@ const GameKit = {
       if (e.action === 'delete') return;
       if (!this.mergeInto(e.record.game, e.record.data)) return;
       if (screen === 'games' || (screen === 'game' && this.mode === 'select')) this.render();
-      else if (screen === 'parent' && !document.activeElement.closest('#parent-body input, #parent-body textarea') && window.renderParent) renderParent();
+      else if (screen === 'parent' && window.renderInsights) renderInsights();
     }).catch(() => {});
   },
 
@@ -187,7 +233,7 @@ const GameKit = {
   counting() { return screen === 'game' && this.mode === 'play' && !document.hidden && !this.isFree(); },
   mayPlay(g) {
     if (!inAllowedWindow()) { show('bedtime'); return false; }
-    if (!this.isFree(g) && remainingSec() <= 0) { toast('Die Spielzeit ist für heute um ⏳'); show('tasks'); return false; }
+    if (!this.isFree(g) && gameRemainingSec() <= 0) { this.timeUp(); return false; }
     return true;
   },
 
@@ -197,7 +243,7 @@ const GameKit = {
     const g = this.get(id); if (!g || !this.mayPlay(g)) return;
     this.stopGame(); this.current = g; this.mode = 'select'; this.winsInRow = 0;
     show('game');
-    say(g.title + '. ' + g.about);
+    say(g.title + '. ' + g.about + ' Tippe auf ein gelbes Feld mit einer Zahl, dann geht es los.');
   },
   render() {
     if (screen === 'games') return this.renderHub();
@@ -208,7 +254,7 @@ const GameKit = {
     const list = this.enabledGames();
     $('#games-grid').innerHTML = list.map((g) => {
       const st = this.totalStars(g.id); const max = g.total * 3;
-      const locked = !this.isFree(g) && remainingSec() <= 0;
+      const locked = !this.isFree(g) && gameRemainingSec() <= 0;
       return `<button class="game-card ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
         <span class="gc-emoji">${g.emoji}</span>
         <b>${esc(g.title)}</b>
@@ -232,7 +278,7 @@ const GameKit = {
         btns.push(`<button class="lvl ${s ? 'done' : ''}" data-lvl="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}">
           <b>${open ? i + 1 : '🔒'}</b><small>${s ? '⭐'.repeat(s) : open ? '·' : ''}</small></button>`);
       }
-      return `<section class="world"><h2>${w.emoji} ${esc(w.name)}</h2>${w.desc ? `<p class="hint">${esc(w.desc)}</p>` : ''}<div class="lvl-grid">${btns.join('')}</div></section>`;
+      return `<section class="world"><h2 class="world-say" data-wsay="${esc(w.name + '. ' + (w.desc || ''))}" role="button" tabindex="0">${w.emoji} ${esc(w.name)} <span class="ear">🔊</span></h2>${w.desc ? `<p class="hint">${esc(w.desc)}</p>` : ''}<div class="lvl-grid">${btns.join('')}</div></section>`;
     }).join('');
     const stage = $('#game-stage');
     stage.className = 'game-stage select';
@@ -261,6 +307,8 @@ const GameKit = {
       exit: () => this.back(),
       world, worldIndex: this.worldOf(g, i).w, indexInWorld: idx,
     };
+    api.track = (k, v) => this.track(k, v);
+    const rec = this.statRec(g.id); rec.plays++; this.saveStatsSoon();
     try { this.inst = g.play(stage, i, api) || {}; }
     catch (e) { console.error(e); toast('Ups, dieses Level klemmt.'); this.inst = null; }
     this.logStart();
@@ -279,6 +327,7 @@ const GameKit = {
     stars = Math.max(1, Math.min(3, stars || 1));
     const before = this.stars(g.id)[i] || 0;
     this.setStars(g.id, i, stars);
+    const rec = this.statRec(g.id); rec.wins++; rec.stars += stars; this.saveStatsSoon();
     this.winsInRow++;
     sfx('win');
     const last = i >= g.total - 1;
@@ -304,8 +353,11 @@ const GameKit = {
 
   timeUp() {
     this.stopGame(); this.mode = 'hub'; $('#game-win').hidden = true;
-    say('Die Spielzeit ist für heute um.');
-    show('tasks');
+    const tasks = settings.bonusFor !== 'video' && bonusLeft() > 0 && (settings.tasks || []).length;
+    const video = remainingSec() > 0 && inAllowedWindow();
+    say('Die Spielzeit ist für heute um.' + (tasks ? ' Mit einer Aufgabe kannst du dir mehr Zeit verdienen.' : video ? ' Du kannst aber noch Videos schauen.' : ''));
+    toast('Die Spielzeit ist für heute um 🎮', 3500);
+    if (tasks) show('tasks'); else goHome();
   },
 
   /* ---------- Verlauf für die Eltern ---------- */
@@ -327,10 +379,12 @@ window.GameKit = GameKit;
 setInterval(() => {
   if (screen !== 'game' || GameKit.mode !== 'play' || document.hidden) return;
   if (GameKit.entry) { GameKit.entry.seconds++; GameKit.entry.dirty = true; if (GameKit.entry.seconds % 15 === 0) Live.saveWatch(); }
+  const rec = GameKit.statRec(); if (rec) { rec.sec++; if (rec.sec % 30 === 0) GameKit.saveStatsSoon(); }
   if (!GameKit.counting()) return;
-  addUsedSec(1);
-  if (day.usedSec % 5 === 0) saveDay();
-  const rem = remainingSec();
+  addGameSec(1);
+  if (day.gameSec % 5 === 0) saveDay();
+  if (day.gameSec % 30 === 0 && window.Sync) Sync.pushUsageSoon();
+  const rem = gameRemainingSec();
   if (rem === 120) { toast('Noch 2 Minuten ⏳'); say('Noch zwei Minuten.'); }
   if (rem <= 0) { saveDay(); if (window.Sync) Sync.pushUsageSoon(); GameKit.timeUp(); return; }
   updateTimers();
@@ -356,7 +410,10 @@ $('#game-stage').addEventListener('click', (e) => {
 $('#win-again').addEventListener('click', () => GameKit.startLevel(GameKit.level));
 $('#win-next').addEventListener('click', () => GameKit.startLevel(GameKit.level + 1));
 $('#win-list').addEventListener('click', () => GameKit.back());
-$('#win-pause').addEventListener('click', () => { GameKit.stopGame(); GameKit.mode = 'hub'; $('#game-win').hidden = true; goHome(); });
+$('#win-pause').addEventListener('click', () => { GameKit.stopGame(); GameKit.mode = 'hub'; $('#game-win').hidden = true; if (window.Calm) Calm.open(goHome); else goHome(); });
+$('#game-stage').addEventListener('click', (e) => { const h = e.target.closest('[data-wsay]'); if (h) { sfx('click'); say(h.dataset.wsay); } });
+$('#game-hint').addEventListener('click', () => { const t = $('#game-hint').textContent; if (t) say(t.replace(/[⭐·💎]/g, ' ')); });
+$('#btn-calm').addEventListener('click', () => { sfx('click'); if (window.Calm) Calm.open(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) Speech.stop(); });
 
 window.renderGames = () => GameKit.renderHub();
@@ -380,13 +437,14 @@ function runQuiz(stage, api, tasks) {
     if (dead) return;
     if (cleanup) { try { cleanup(); } catch { /* egal */ } cleanup = null; }
     if (i >= tasks.length) return api.win(errors === 0 ? 3 : errors <= 2 ? 2 : 1);
+    if (api.track) api.track('tasks', 1);
     wrongThis = false; drawProg();
     const t = tasks[i];
     box.innerHTML = `${t.html || ''}`;
     if (t.custom) {
       cleanup = t.custom(box, {
         ok: () => good(),
-        fail: () => { if (!wrongThis) { errors++; wrongThis = true; } sfx('bad'); },
+        fail: () => { if (!wrongThis) { errors++; wrongThis = true; if (api.track) api.track('errors', 1); } sfx('bad'); },
         say: api.say,
       }) || null;
     } else {
@@ -399,7 +457,7 @@ function runQuiz(stage, api, tasks) {
         if (String(c.value) === String(t.answer)) { b.classList.add('right'); ch.querySelectorAll('button').forEach((x) => (x.disabled = true)); good(); }
         else {
           b.classList.add('wrong'); b.disabled = true; sfx('bad');
-          if (!wrongThis) { errors++; wrongThis = true; }
+          if (!wrongThis) { errors++; wrongThis = true; if (api.track) api.track('errors', 1); }
           api.say(pick(['Hmm, nochmal.', 'Fast! Versuch es nochmal.', 'Noch nicht. Schau genau hin.']));
         }
       });

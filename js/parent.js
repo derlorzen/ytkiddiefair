@@ -65,16 +65,31 @@ function renderParent() {
 
   <section class="panel">
     <h2>📊 Heute ${Sync.loggedIn ? `<small class="muted">(${devices} ${devices === 1 ? 'Gerät' : 'Geräte'})</small>` : ''}</h2>
+    <h3 class="sub">📺 YouTube</h3>
     <div class="stats">
       <div class="stat"><small>Geschaut</small><b>${fmtMin(usedSecToday())}</b></div>
       <div class="stat"><small>Übrig</small><b>${fmtMin(remainingSec())}</b></div>
       <div class="stat"><small>Grundzeit</small><b>${baseMinutes()} Min</b></div>
-      <div class="stat"><small>Aufgaben / Extra</small><b>+${bonusMinToday()} / ${extraMinToday() >= 0 ? '+' : ''}${extraMinToday()}</b></div>
+      <div class="stat"><small>Aufgaben / Extra</small><b>+${s.bonusFor === 'games' ? 0 : bonusMinToday()} / ${extraMinToday() >= 0 ? '+' : ''}${extraMinToday()}</b></div>
     </div>
     <div class="row">
       <button class="btn" data-extra="5">+5 Min</button>
       <button class="btn" data-extra="15">+15 Min</button>
       <button class="btn" data-extra="30">+30 Min</button>
+    </div>
+    <h3 class="sub">🎮 Spiele</h3>
+    <div class="stats">
+      <div class="stat"><small>Gespielt</small><b>${fmtMin(gameUsedSecToday())}</b></div>
+      <div class="stat"><small>Übrig</small><b>${fmtMin(gameRemainingSec())}</b></div>
+      <div class="stat"><small>Grundzeit</small><b>${gameBaseMinutes()} Min</b></div>
+      <div class="stat"><small>Aufgaben / Extra</small><b>+${s.bonusFor === 'video' ? 0 : bonusMinToday()} / ${gameExtraMinToday() >= 0 ? '+' : ''}${gameExtraMinToday()}</b></div>
+    </div>
+    <div class="row">
+      <button class="btn" data-gextra="5">+5 Min</button>
+      <button class="btn" data-gextra="15">+15 Min</button>
+      <button class="btn" data-gextra="30">+30 Min</button>
+    </div>
+    <div class="row">
       <button class="btn" data-act="lock-today">Für heute sperren</button>
       <button class="btn danger" data-act="reset-today">Heute zurücksetzen</button>
     </div>
@@ -103,14 +118,25 @@ function renderParent() {
 
   <section class="panel">
     <h2>⏱️ Zeitlimit</h2>
-    <div class="row"><label>Minuten pro Tag (Mo–Fr)</label><input class="field num" type="number" min="0" max="600" data-set="minutesWeekday" value="${s.minutesWeekday}"></div>
-    <div class="row"><label>Minuten pro Tag (Sa/So)</label><input class="field num" type="number" min="0" max="600" data-set="minutesWeekend" value="${s.minutesWeekend}"></div>
+    <p class="hint">YouTube und Spiele haben getrennte Zeitkonten.</p>
+    <div class="row"><label>📺 YouTube: Minuten pro Tag (Mo–Fr)</label><input class="field num" type="number" min="0" max="600" data-set="minutesWeekday" value="${s.minutesWeekday}"></div>
+    <div class="row"><label>📺 YouTube: Minuten pro Tag (Sa/So)</label><input class="field num" type="number" min="0" max="600" data-set="minutesWeekend" value="${s.minutesWeekend}"></div>
+    <div class="row"><label>🎮 Spiele: Minuten pro Tag (Mo–Fr)</label><input class="field num" type="number" min="0" max="600" data-set="gameMinutesWeekday" value="${s.gameMinutesWeekday}"></div>
+    <div class="row"><label>🎮 Spiele: Minuten pro Tag (Sa/So)</label><input class="field num" type="number" min="0" max="600" data-set="gameMinutesWeekend" value="${s.gameMinutesWeekend}"></div>
+    <div class="row"><label>Minuten aus Aufgaben gelten für</label>
+      <select class="field" style="width:auto" data-set="bonusFor">
+        <option value="both" ${s.bonusFor === 'both' ? 'selected' : ''}>YouTube und Spiele</option>
+        <option value="video" ${s.bonusFor === 'video' ? 'selected' : ''}>nur YouTube</option>
+        <option value="games" ${s.bonusFor === 'games' ? 'selected' : ''}>nur Spiele</option>
+      </select></div>
     <div class="row"><label>Max. Bonus-Minuten durch Aufgaben pro Tag</label><input class="field num" type="number" min="0" max="600" data-set="maxBonusPerDay" value="${s.maxBonusPerDay}"></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="useWindow" ${s.useWindow ? 'checked' : ''}> Nur zu bestimmten Uhrzeiten erlaubt</label></div>
     <div class="row"><label>Von / Bis</label>
       <input class="field" style="width:auto" type="time" data-set="allowFrom" value="${esc(s.allowFrom)}">
       <input class="field" style="width:auto" type="time" data-set="allowTo" value="${esc(s.allowTo)}"></div>
   </section>
+
+  <section class="panel" id="insights-panel"><h2>📈 Auswertung</h2><p class="hint">Lade …</p></section>
 
   ${gamesPanelHtml(s)}
 
@@ -186,6 +212,7 @@ function renderParent() {
   renderNativePanel();
   Live.renderPanel();
   Live.renderHistory();
+  renderInsights();
   renderMediaState();
 }
 
@@ -265,6 +292,72 @@ function accountSummaryHtml() {
     <div class="row"><button class="btn" data-act="sync-now">🔄 Jetzt abgleichen</button><button class="btn danger" data-act="logout">Abmelden</button></div>`;
 }
 
+/* ================================================================
+ * Auswertung: Bildschirmzeit der letzten 7 Tage und Lernfortschritt in den Spielen
+ * ================================================================ */
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const dayKeyAgo = (n) => todayKey(new Date(Date.now() - n * 86400000));
+let insightsUsage = { at: 0, rows: [] };
+
+async function loadUsageHistory() {
+  if (!Sync.loggedIn) return [];
+  if (Date.now() - insightsUsage.at < 60000) return insightsUsage.rows;
+  try {
+    const rows = await Sync.pb.collection('usage').getFullList({ filter: Sync.pb.filter('day >= {:d}', { d: dayKeyAgo(13) }) });
+    insightsUsage = { at: Date.now(), rows };
+  } catch (e) { console.warn('Auswertung', e); }
+  return insightsUsage.rows;
+}
+
+function trendHtml(now, prev, { higherIsBetter = true, fmt = (v) => v } = {}) {
+  if (prev == null || now == null || now === prev) return prev == null ? '' : `<small class="muted">(Vorwoche ${fmt(prev)})</small>`;
+  const better = higherIsBetter ? now > prev : now < prev;
+  return `<small class="${better ? 'trend-up' : 'trend-down'}">${better ? '▲' : '▼'} Vorwoche ${fmt(prev)}</small>`;
+}
+
+async function renderInsights() {
+  const el = $('#insights-panel'); if (!el || !window.GameKit) return;
+  const rows = await loadUsageHistory();
+  if (!$('#insights-panel')) return;
+  // 1) Bildschirmzeit je Tag
+  const days = Array.from({ length: 7 }, (_, k) => dayKeyAgo(6 - k));
+  const per = Object.fromEntries(days.map((d) => [d, { v: 0, g: 0 }]));
+  if (rows.length) for (const r of rows) { if (per[r.day]) { per[r.day].v += r.used_sec || 0; per[r.day].g += r.game_sec || 0; } }
+  else { per[todayKey()].v = usedSecToday(); per[todayKey()].g = gameUsedSecToday(); }
+  const maxSec = Math.max(60, ...days.map((d) => Math.max(per[d].v, per[d].g)));
+  const lbl = (d) => (d === todayKey() ? 'heute' : WD[new Date(d + 'T12:00').getDay()]);
+  const m = (sec) => Math.round(sec / 60);
+  const bars = days.map((d) => `<button class="ins-day" data-insday="${d}" aria-label="${lbl(d)}: YouTube ${m(per[d].v)} Minuten, Spiele ${m(per[d].g)} Minuten" title="${lbl(d)}: 📺 ${m(per[d].v)} Min · 🎮 ${m(per[d].g)} Min">
+      <span class="ins-bars"><i class="b-v" style="height:${(per[d].v / maxSec) * 100}%"></i><i class="b-g" style="height:${(per[d].g / maxSec) * 100}%"></i></span>
+      <small>${lbl(d)}</small></button>`).join('');
+  const sum = (k) => days.reduce((a, d) => a + per[d][k], 0);
+
+  // 2) Spiele: Vergleich diese Woche / Vorwoche
+  const from = dayKeyAgo(6), to = todayKey(), pFrom = dayKeyAgo(13), pTo = dayKeyAgo(7);
+  const gameRows = GameKit.games.map((g) => {
+    const a = GameKit.agg(g.id, from, to), b = GameKit.agg(g.id, pFrom, pTo);
+    if (!a.plays && !b.plays) return '';
+    const parts = [`${m(a.sec)} Min`, `${a.wins} ${a.wins === 1 ? 'Level' : 'Level'} geschafft ${trendHtml(a.wins, b.plays ? b.wins : null)}`];
+    if (a.m.tasks) {
+      const acc = (x) => Math.round(100 * (1 - (x.m.errors || 0) / Math.max(1, x.m.tasks)));
+      parts.push(`${acc(a)} % beim ersten Versuch richtig ${trendHtml(acc(a), b.m.tasks ? acc(b) : null, { fmt: (v) => v + ' %' })}`);
+    }
+    if (g.insights) for (const t of g.insights(a, b, trendHtml)) parts.push(t);
+    return `<div class="ins-game"><b>${g.emoji} ${esc(g.title)}</b><ul>${parts.map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
+  }).filter(Boolean).join('');
+
+  el.innerHTML = `<h2>📈 Auswertung <small class="muted">letzte 7 Tage</small></h2>
+    <div class="ins-legend"><span><i class="b-v"></i> YouTube ${m(sum('v'))} Min</span><span><i class="b-g"></i> Spiele ${m(sum('g'))} Min</span></div>
+    <div class="ins-chart">${bars}</div>
+    <p class="hint ins-tip" id="ins-tip">Tippe auf einen Tag für die Minuten.</p>
+    <details><summary>Als Tabelle</summary><table class="ins-table"><tr><th>Tag</th><th>📺 YouTube</th><th>🎮 Spiele</th></tr>
+      ${days.map((d) => `<tr><td>${lbl(d)} ${d.slice(8)}.${d.slice(5, 7)}.</td><td>${m(per[d].v)} Min</td><td>${m(per[d].g)} Min</td></tr>`).join('')}</table></details>
+    <h3 class="sub">Spiele im Vergleich zur Vorwoche</h3>
+    ${gameRows || '<p class="hint">Noch keine Spiele in den letzten zwei Wochen.</p>'}
+    <p class="hint">Die Werte sind Beobachtungen aus dem Spiel, keine Diagnose. Für ein Gespräch mit Kinderarzt oder Therapie können sie trotzdem hilfreich sein.</p>`;
+}
+window.renderInsights = renderInsights;
+
 function gamesPanelHtml(s) {
   if (!window.GameKit) return '';
   const off = s.gamesOff || [];
@@ -277,7 +370,7 @@ function gamesPanelHtml(s) {
   return `<section class="panel">
     <h2>🎮 Spiele</h2>
     <p class="hint">Fünf Spiele zum Knobeln, Programmieren, Lesen und Rechnen. Jedes Level hat ein klares Ende, Fortschritt gibt es nur durchs Können,
-      und nach drei geschafften Leveln schlägt das Spiel eine Pause vor. Spielzeit zählt zur Bildschirmzeit.</p>
+      und nach drei geschafften Leveln schlägt das Spiel eine Pause vor. Spiele haben ein eigenes Zeitkonto (siehe ⏱️ Zeitlimit).</p>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gamesEnabled" ${s.gamesEnabled !== false ? 'checked' : ''}> Spiele-Bereich anzeigen</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="learnGamesFree" ${s.learnGamesFree ? 'checked' : ''}> Lernspiele (Buchstaben, Zahlen, Robo) zählen nicht zur Zeit</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameSpeech" ${s.gameSpeech !== false ? 'checked' : ''}> Aufgaben vorlesen</label></div>
@@ -295,7 +388,7 @@ parentBody.addEventListener('change', (e) => {
     saveSettings();
     if (k === 'hideShorts') { cache = {}; saveCache(); refreshAll(true).then(() => screen === 'parent' && renderParent()); }
     if (k === 'apiKey' && settings.apiKey) refreshAll(true).then(() => screen === 'parent' && renderParent());
-    if (['minutesWeekday', 'minutesWeekend', 'maxBonusPerDay', 'starsPerSticker'].includes(k)) renderParent();
+    if (['minutesWeekday', 'minutesWeekend', 'gameMinutesWeekday', 'gameMinutesWeekend', 'bonusFor', 'maxBonusPerDay', 'starsPerSticker'].includes(k)) renderParent();
     updateTimers();
     return;
   }
@@ -342,6 +435,10 @@ parentBody.addEventListener('click', async (e) => {
     addExtraMin(Number(b.dataset.extra)); renderParent(); updateTimers();
     return toast(`+${b.dataset.extra} Minuten für heute`);
   }
+  if (b.dataset.gextra) {
+    addExtraGameMin(Number(b.dataset.gextra)); renderParent(); updateTimers();
+    return toast(`+${b.dataset.gextra} Spiel-Minuten für heute`);
+  }
   if (b.dataset.preset) {
     const [emoji, title, minutes] = JSON.parse(b.dataset.preset);
     settings.tasks.push({ id: uid(), emoji, title, minutes, perDay: 1 });
@@ -356,6 +453,7 @@ parentBody.addEventListener('click', async (e) => {
     settings.interests = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
     saveSettings(); return renderParent();
   }
+  if (b.dataset.insday) { const t = $('#ins-tip'); if (t) t.textContent = b.title; return; }
   if (b.dataset.hday) { Live.historyDay = b.dataset.hday; return Live.renderHistory(); }
   const act = b.dataset.act;
   if (act === 'adopt') return adoptSuggestion(b);
@@ -399,7 +497,7 @@ parentBody.addEventListener('click', async (e) => {
     await refreshAll(true); return renderParent();
   }
   if (act === 'lock-today') {
-    addUsedSec(remainingSec()); saveDay(); if (Sync.loggedIn) Sync.pushUsageSoon();
+    addUsedSec(remainingSec()); addGameSec(gameRemainingSec()); saveDay(); if (Sync.loggedIn) Sync.pushUsageSoon();
     renderParent(); updateTimers(); return toast('Für heute gesperrt');
   }
   if (act === 'reset-today') {
@@ -407,7 +505,7 @@ parentBody.addEventListener('click', async (e) => {
     if (Sync.loggedIn) { try { await Sync.resetToday(); } catch { return toast('Keine Verbindung zum Server'); } }
     const t = todayKey();
     completions = completions.filter((c) => c.day !== t); saveCompletions();
-    day.usedSec = 0; day.extraMin = 0; saveDay(); others = { date: t, rows: [] }; saveOthers();
+    day.usedSec = 0; day.extraMin = 0; day.gameSec = 0; day.extraGameMin = 0; saveDay(); others = { date: t, rows: [] }; saveOthers();
     if (Sync.loggedIn) await Sync.fullSync();
     renderParent(); updateTimers(); return;
   }

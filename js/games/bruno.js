@@ -595,7 +595,8 @@
     fit(); spawnAt(); hud();
     raf = requestAnimationFrame(loop);
     const intro = `${th.name}, Level ${LV.d + 1}. Lauf mit Bruno zum Forscherzelt! Sammle die Dino-Knochen und spring auf die Dinos.` + (th.enemies.includes('stego') ? ' Aber Vorsicht: Auf den lila Stachel-Dino darfst du nicht springen!' : '');
-    api.say(intro);
+    const how = li === 0 ? ' Mit den Pfeilen links und rechts läuft Bruno. Mit dem großen Knopf rechts springt er. Die Fragezeichen-Kisten kannst du von unten anstoßen, da steckt manchmal ein Schutzhelm drin. Die Fahne ist ein Checkpoint: Wenn du hinfällst, geht es dort weiter.' : '';
+    api.say(intro + how);
     api.setHint('⭐ Zelt erreicht · ⭐ fast alle 🦴 · ⭐ kein Leben verloren');
 
     return {

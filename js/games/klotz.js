@@ -300,7 +300,8 @@
     spawn();
     raf = requestAnimationFrame(loop);
     const goalText = L.goal === 'gems' ? `Befreie ${gemsLeft} Edelsteine. Mach die Reihen mit den Edelsteinen voll.` : `Mach ${linesLeft} Reihen voll.`;
-    api.say(goalText + (limit ? ` Du hast nur ${limit} Klötze.` : ''));
+    const how = li === 0 ? 'Von oben fallen Klötze in die Kiste. Mit den Pfeilen links und rechts schiebst du den Klotz. Mit dem Kreis-Pfeil drehst du ihn. Mit dem Pfeil nach unten fällt er schneller, mit dem untersten Knopf plumpst er sofort runter. Wenn eine Reihe ganz voll ist, verschwindet sie. ' : '';
+    api.say(how + goalText + (limit ? ` Du hast nur ${limit} Klötze.` : '') + (li === 0 ? ' Der graue Schatten zeigt dir, wo der Klotz landet.' : ''));
     api.setHint((L.goal === 'gems' ? `💎 Befreie ${gemsLeft} Edelsteine` : `Mach ${linesLeft} Reihen voll`) + (limit ? ` · nur ${limit} Klötze` : '') + ' · ⭐⭐⭐ mit wenigen Klötzen');
 
     return {
