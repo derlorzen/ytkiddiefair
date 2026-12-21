@@ -178,7 +178,7 @@ function renderParent() {
     </details>
   </section>`)}
 
-  ${page('games', gamesPanelHtml(s))}
+  ${page('games', clipsPanelHtml() + gamesPanelHtml(s))}
 
   ${page('stats', `
   <section class="panel" id="insights-panel"><h2>📈 Auswertung</h2><p class="hint">Lade …</p></section>
@@ -225,6 +225,8 @@ function renderParent() {
   </section>`}`)}`;
   renderToday();
   renderFamily();
+  renderClipsPanel();
+  if (window.Clips) Clips.refresh().then(() => renderClipsPanel());
   renderNativePanel();
   Live.renderPanel();
   Live.renderHistory();
@@ -558,6 +560,14 @@ parentBody.addEventListener('click', async (e) => {
     if (!familyInvite) familyInvite = { code: $('.invite-code')?.textContent || '' };
     try { await navigator.share({ title: 'Kinderkino', text: `Einladung zu Kinderkino: Öffne ${location.origin}, gehe in den Elternbereich → Konto → „Ich habe einen Einladungscode“ und gib ${familyInvite.code} ein.` }); } catch { /* abgebrochen */ }
     return;
+  }
+  if (act === 'rec') return Recorder.open(b.dataset.cat);
+  if (act === 'clip-play') { const c = Clips.list.find((x) => x.id === b.closest('[data-clip]').dataset.clip); if (c) Clips.show(c, () => {}); return; }
+  if (act === 'clip-del') {
+    const id = b.closest('[data-clip]').dataset.clip;
+    if (!confirm('Diese Aufnahme löschen?')) return;
+    try { await Sync.pb.collection('clips').delete(id); await Clips.refresh(true); } catch { toast('Keine Verbindung zum Server'); }
+    return renderClipsPanel();
   }
   if (act === 'voice-test') { Speech.say('Hallo! So klinge ich, wenn ich dir die Aufgaben vorlese.'); return; }
   if (act === 'fam-join') { accountMode = 'join'; return show('account'); }

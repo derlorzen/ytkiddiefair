@@ -497,6 +497,7 @@ const GameKit = {
   },
 
   renderHub() {
+    if (window.Clips) setTimeout(() => { if (screen === 'games') Clips.daily('hello'); }, 600);
     const list = this.enabledGames();
     $('#games-grid').innerHTML = list.map((g) => {
       const st = this.totalStars(g.id); const max = g.total * 3;
@@ -614,7 +615,8 @@ const GameKit = {
     $('#win-pause').classList.toggle('primary', pause);
     $('#win-next').classList.toggle('primary', !pause);
     $('#game-win').hidden = false;
-    say($('#win-title').textContent + ' ' + (stars === 3 ? 'Drei Sterne!' : stars === 2 ? 'Zwei Sterne.' : 'Ein Stern.') + (pause ? ' ' + $('#win-text').textContent.replace('🧃', '') : ''));
+    const line = $('#win-title').textContent + ' ' + (stars === 3 ? 'Drei Sterne!' : stars === 2 ? 'Zwei Sterne.' : 'Ein Stern.') + (pause ? ' ' + $('#win-text').textContent.replace('🧃', '') : '');
+    if (window.Clips) Clips.play('praise', { gap: 0, then: () => { if (!$('#game-win').hidden) say(line); } }); else say(line);
     setTimeout(() => (pause ? $('#win-pause') : last ? $('#win-again') : $('#win-next')).focus(), 50);
   },
 

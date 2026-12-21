@@ -411,3 +411,49 @@ details.more[open] summary { margin-bottom: 6px; }
 .invite-input { text-transform: uppercase; letter-spacing: 4px; font-size: 22px; text-align: center; }
 .join-hint { margin-top: 18px; display: grid; gap: 4px; justify-items: center; }
 .role-pick label { flex: none; }
+
+/* ---------- Eltern-Clips: Blase im Spiel ---------- */
+.clip-bubble { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 90;
+  width: clamp(150px, 30vmin, 240px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #fff;
+  box-shadow: 0 0 0 6px #fff, 0 0 0 10px var(--yellow), 0 14px 34px rgba(0,0,0,.35);
+  transform: scale(.2) translateY(60px); opacity: 0; transition: transform .35s cubic-bezier(.3,1.6,.5,1), opacity .2s; cursor: pointer; }
+.clip-bubble.in { transform: none; opacity: 1; }
+.clip-bubble video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.clip-bubble .cb-face { display: grid; place-items: center; width: 100%; height: 100%; font-size: 90px; font-weight: 900; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #ffb199, var(--primary)); animation: cb-talk .5s ease-in-out infinite alternate; }
+@keyframes cb-talk { to { transform: scale(1.06); } }
+.clip-bubble .cb-name { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(255,255,255,.92); color: var(--text);
+  font-weight: 800; font-size: 14px; border-radius: 99px; padding: 1px 10px; white-space: nowrap; }
+.clip-bubble .cb-name:empty { display: none; }
+
+/* ---------- Aufnahme-Ecke ---------- */
+.clip-cats { display: grid; gap: 10px; }
+.clip-cat { background: var(--bg); border-radius: 16px; padding: 10px 12px; }
+.cc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cc-ic { font-size: 28px; }
+.cc-info { flex: 1 1 150px; display: flex; flex-direction: column; min-width: 0; }
+.cc-info small { color: var(--muted); }
+.cc-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cc-clip { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border-radius: 12px; padding: 2px 4px 2px 2px; max-width: 100%; }
+.cc-clip small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.rec-modal { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(30, 24, 40, .6); padding: 12px; }
+.rec-card { background: var(--bg); border-radius: 24px; width: min(520px, 100%); max-height: 96vh; overflow: auto; padding: 14px 16px; display: grid; gap: 10px; }
+.rec-card header { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+.rec-say small { color: var(--muted); font-weight: 700; }
+.rec-text { font-size: 20px; font-weight: 700; margin-top: 4px; }
+.rec-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rec-stage { position: relative; width: min(300px, 70vw); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden; background: #2b2a35;
+  box-shadow: 0 0 0 6px #fff, 0 0 0 10px var(--yellow); }
+.rec-stage video { width: 100%; height: 100%; object-fit: cover; }
+.rec-live { transform: scaleX(-1); }
+.rec-play.audio-only { object-fit: contain; background: #2b2a35; }
+.rec-audio { display: grid; place-items: center; width: 100%; height: 100%; font-size: 90px; }
+.rec-count { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--red); color: #fff; font-weight: 800; border-radius: 99px; padding: 2px 12px; }
+.rec-kind { display: flex; justify-content: center; gap: 8px; }
+.rec-ctl { display: flex; justify-content: center; min-height: 84px; align-items: center; }
+.rec-btn { width: 78px; height: 78px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--red); display: grid; place-items: center; }
+.rec-btn i { width: 54px; height: 54px; border-radius: 50%; background: var(--red); transition: all .2s; }
+.rec-btn.on i { width: 30px; height: 30px; border-radius: 8px; }
+.rec-after { display: flex; gap: 10px; }
+.rec-hint { text-align: center; margin: 0; }
+.btn.primary.small { background: var(--primary); color: #fff; }

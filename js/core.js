@@ -192,6 +192,7 @@ function streakDays() {
 /** Wird aufgerufen, wenn eine Aufgabe (lokal oder vom Server) freigegeben wurde. */
 function rewardCelebration(c, starsBefore) {
   celebrate('🎉', `Super! +${c.minutes} Minuten`, `${c.emoji || '⭐'} ${c.title || ''} · +1 ⭐`);
+  if (window.Clips) Clips.play('task', { gap: 0 });
   const before = stickersUnlocked(starsBefore), after = stickersUnlocked();
   if (after > before) celebrate(STICKERS[after - 1], 'Neuer Sticker!', 'Schau ins Sticker-Album 📒');
 }

@@ -465,6 +465,7 @@ const Sync = {
       const fam = await this.pb.collection('families').getOne(this.familyId);
       if (fam.updated !== this.settingsStamp) this.applyRemoteSettings(fam);
       if (this._dirty) await this.pushSettings();
+      if (window.Clips) Clips.refresh();
       await this.pushCompletions();
       await this.pullCompletions();
       await this.pushUsage();

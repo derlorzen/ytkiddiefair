@@ -206,6 +206,7 @@ setInterval(() => {
 function renderTasks() {
   const over = remainingSec() <= 0;
   $('#timeup-hero').hidden = !over;
+  if (over && window.Clips) Clips.daily('timeup');
   $('#tasks-title').style.visibility = over ? 'hidden' : '';
 
   // Sterne, Serie, Fortschritt bis zum nächsten Sticker
@@ -301,6 +302,7 @@ function renderAlbum() {
  * Schlafenszeit
  * ================================================================ */
 function renderBedtime() {
+  if (window.Clips) Clips.daily('night');
   $('#bedtime-text').textContent = `Video-Zeit ist von ${settings.allowFrom} bis ${settings.allowTo} Uhr.`;
 }
 $('#btn-bedtime-parent').addEventListener('click', openParent);

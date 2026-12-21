@@ -185,7 +185,8 @@
         over.querySelector('.k-rec').textContent = rec ? '🏅 Neuer Rekord!' : '';
         over.hidden = false;
         if (rec) sfx('fanfare');
-        api.say('Die Kiste ist voll! ' + (stars ? `Du hast ${stars < NUM.length ? NUM[stars] : stars} ${stars === 1 ? 'Stern' : 'Sterne'} gesammelt.` + (rec ? ' Das ist ein neuer Rekord!' : ' Super!') : 'Macht nichts, probier es gleich nochmal.'));
+        const overLine = 'Die Kiste ist voll! ' + (stars ? `Du hast ${stars < NUM.length ? NUM[stars] : stars} ${stars === 1 ? 'Stern' : 'Sterne'} gesammelt.` + (rec ? ' Das ist ein neuer Rekord!' : ' Super!') : 'Macht nichts, probier es gleich nochmal.');
+        if (window.Clips) Clips.play(rec ? 'record' : stars ? 'praise' : 'tryagain', { gap: 0, fallback: rec ? 'praise' : undefined, then: () => api.say(overLine) }); else api.say(overLine);
         setTimeout(() => over.querySelector('button').focus(), 30);
       }, 700);
     }
