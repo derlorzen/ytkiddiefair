@@ -588,3 +588,16 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
 }
 .e-board[data-n="3"] .e-hole:nth-child(3):last-child { grid-column: 1 / -1; justify-self: center; width: 50%; }
 @media (min-width: 521px) { .e-board[data-n="3"] .e-hole:nth-child(3):last-child { grid-column: auto; width: auto; } }
+
+/* Merk-Zug: Lok fährt mit dem Kessel voraus (nach rechts), Zug fährt sichtbar in die Tunnelöffnung */
+.lo-body { left: 22px; right: 0; border-radius: 10px 22px 22px 10px; }
+.lo-cab { left: 0; right: auto; }
+.lo-chim { left: auto; right: 16px; }
+.lo-w.w1 { left: auto; right: 10px; } .lo-w.w2 { left: auto; right: 50px; }
+.lo-smoke { left: auto; right: 10px; animation-name: lo-puff-r; }
+@keyframes lo-puff-r { from { transform: translate(-6px, 8px) scale(.6); opacity: .2; } 40% { opacity: 1; } to { transform: translate(-22px, -6px) scale(1.1); opacity: 0; } }
+.merk-rail { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; z-index: 1; }
+.merk-rail.cut { right: 185px; }
+.merk-train.gone { transform: translateX(120vw); opacity: 1; transition: transform 1.5s ease-in; }
+.merk-tunnel { opacity: 0; transform: translateX(40px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.merk-tunnel.on { opacity: 1; transform: none; }

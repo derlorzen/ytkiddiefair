@@ -25,12 +25,13 @@
     const first = api.indexInWorld === 0;
     stage.innerHTML = `<div class="merk">
       <div class="g-progress"></div>
-      <div class="merk-scene"><div class="merk-train"></div><div class="merk-tunnel" hidden><i></i></div></div>
+      <div class="merk-scene"><div class="merk-rail"><div class="merk-train"></div></div><div class="merk-tunnel"><i></i></div></div>
       <div class="merk-q"></div>
       <div class="merk-pool g-choices"></div>
       <div class="eule-start merk-start"><button class="btn big primary">▶ Los geht's</button></div>
     </div>`;
-    const trainEl = stage.querySelector('.merk-train'), tunnel = stage.querySelector('.merk-tunnel');
+    const trainEl = stage.querySelector('.merk-train'), tunnel = stage.querySelector('.merk-tunnel'), rail = stage.querySelector('.merk-rail');
+    const setTunnel = (on) => { tunnel.classList.toggle('on', on); rail.classList.toggle('cut', on); };
     const qEl = stage.querySelector('.merk-q'), poolEl = stage.querySelector('.merk-pool'), prog = stage.querySelector('.g-progress');
     const startEl = stage.querySelector('.merk-start');
     let n = L.start, round = 0, correct = 0, dead = false, timers = [], phase = 'idle', lastSay = '';
@@ -59,7 +60,7 @@
       const train = shuffle(ANIMALS).slice(0, n);
       trainEl.innerHTML = wagons(train, { empty: true });
       trainEl.classList.remove('drive', 'gone'); void trainEl.offsetWidth; trainEl.classList.add('drive');
-      tunnel.hidden = true;
+      setTunnel(false);
       if (round === 0 || first) say(round === 0 ? 'Schau genau!' : '');
       const step = L.show;
       train.forEach((a, k) => at(() => {
@@ -69,12 +70,12 @@
       at(() => hideTrain(type, train), 700 + train.length * step + 900);
     }
     function hideTrain(type, train) {
-      tunnel.hidden = false; trainEl.classList.add('gone'); sfx('click');
-      at(() => ask(type, train), 1100);
+      setTunnel(true); at(() => { trainEl.classList.add('gone'); sfx('click'); }, 450);
+      at(() => ask(type, train), 2000);
     }
     function ask(type, train) {
       phase = 'ask';
-      tunnel.hidden = true; trainEl.classList.remove('gone');
+      setTunnel(false); trainEl.classList.remove('gone');
       if (type === 'fwd' || type === 'back') {
         trainEl.innerHTML = wagons(train, { empty: true });
         const extra = shuffle(ANIMALS.filter((a) => !train.includes(a))).slice(0, Math.min(3, 1 + Math.floor(n / 2)));
