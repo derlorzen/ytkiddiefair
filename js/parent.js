@@ -58,52 +58,74 @@ function renderParent() {
     ['🐕', 'Haustier füttern', 5], ['📚', 'Buch anschauen', 10], ['🧩', 'Puzzle machen', 10], ['🚲', 'Fahrrad fahren', 15],
   ].filter(([, title]) => !s.tasks.some((t) => t.title === title));
 
+  const tabs = [
+    ['today', '🏠', 'Heute', 'Heute', pending.length],
+    ['time', '⏱️', 'Zeit & Aufgaben', 'Zeit'],
+    ['videos', '📺', 'Videos', 'Videos'],
+    ['games', '🎮', 'Spiele', 'Spiele'],
+    ['stats', '📈', 'Auswertung', 'Verlauf'],
+    ['device', '⚙️', 'Gerät & Konto', 'Konto'],
+  ];
+  if (!tabs.some(([k]) => k === parentTab) || pending.length > lastPending) parentTab = 'today';
+  lastPending = pending.length;
+  const page = (key, html) => `<div class="ptab-page" data-page="${key}" role="tabpanel" ${parentTab === key ? '' : 'hidden'}>${html}</div>`;
+  const yt = !!s.apiKey || !!serverKey();
+
   $('#parent-body').innerHTML = `${lostLoginHtml()}
+  <nav class="ptabs" role="tablist" aria-label="Bereiche">
+    ${tabs.map(([k, ic, label, short, n]) => `<button class="ptab ${parentTab === k ? 'active' : ''}" role="tab" data-ptab="${k}" aria-selected="${parentTab === k}">
+      <span class="ptab-ic">${ic}</span><span class="ptab-l">${label}</span><span class="ptab-s">${short}</span>${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')}
+  </nav>
+
+  ${page('today', `
   ${reqPanel}
-
-  ${Live.panelHtml()}
-
   <section class="panel">
     <h2>📊 Heute ${Sync.loggedIn ? `<small class="muted">(${devices} ${devices === 1 ? 'Gerät' : 'Geräte'})</small>` : ''}</h2>
-    <h3 class="sub">📺 YouTube</h3>
-    <div class="stats">
-      <div class="stat"><small>Geschaut</small><b>${fmtMin(usedSecToday())}</b></div>
-      <div class="stat"><small>Übrig</small><b>${fmtMin(remainingSec())}</b></div>
-      <div class="stat"><small>Grundzeit</small><b>${baseMinutes()} Min</b></div>
-      <div class="stat"><small>Aufgaben / Extra</small><b>+${s.bonusFor === 'games' ? 0 : bonusMinToday()} / ${extraMinToday() >= 0 ? '+' : ''}${extraMinToday()}</b></div>
-    </div>
-    <div class="row">
-      <button class="btn" data-extra="5">+5 Min</button>
-      <button class="btn" data-extra="15">+15 Min</button>
-      <button class="btn" data-extra="30">+30 Min</button>
-    </div>
-    <h3 class="sub">🎮 Spiele</h3>
-    <div class="stats">
-      <div class="stat"><small>Gespielt</small><b>${fmtMin(gameUsedSecToday())}</b></div>
-      <div class="stat"><small>Übrig</small><b>${fmtMin(gameRemainingSec())}</b></div>
-      <div class="stat"><small>Grundzeit</small><b>${gameBaseMinutes()} Min</b></div>
-      <div class="stat"><small>Aufgaben / Extra</small><b>+${s.bonusFor === 'video' ? 0 : bonusMinToday()} / ${gameExtraMinToday() >= 0 ? '+' : ''}${gameExtraMinToday()}</b></div>
-    </div>
-    <div class="row">
-      <button class="btn" data-gextra="5">+5 Min</button>
-      <button class="btn" data-gextra="15">+15 Min</button>
-      <button class="btn" data-gextra="30">+30 Min</button>
-    </div>
-    <div class="row">
-      <button class="btn" data-act="lock-today">Für heute sperren</button>
-      <button class="btn danger" data-act="reset-today">Heute zurücksetzen</button>
-    </div>
+    <div id="today-cards" class="today-grid"></div>
+    <h3 class="sub">✅ Erledigte Aufgaben</h3>
     <p class="hint">${log}</p>
+    <div class="row">
+      <button class="btn" data-act="lock-today">⛔ Für heute sperren</button>
+      <button class="btn ghost-danger" data-act="reset-today">↺ Heute zurücksetzen</button>
+    </div>
+  </section>
+  ${Sync.loggedIn ? '<section class="panel live" id="live-panel"></section>' : ''}`)}
+
+  ${page('time', `
+  <section class="panel">
+    <h2>⏱️ Zeit pro Tag</h2>
+    <p class="hint">YouTube und Spiele haben getrennte Zeitkonten (in Minuten).</p>
+    <div class="limit-grid">
+      <span></span><b>Mo–Fr</b><b>Sa / So</b>
+      <span>📺 YouTube</span>
+      <input class="field num" type="number" min="0" max="600" data-set="minutesWeekday" value="${s.minutesWeekday}" aria-label="YouTube Minuten Montag bis Freitag">
+      <input class="field num" type="number" min="0" max="600" data-set="minutesWeekend" value="${s.minutesWeekend}" aria-label="YouTube Minuten am Wochenende">
+      <span>🎮 Spiele</span>
+      <input class="field num" type="number" min="0" max="600" data-set="gameMinutesWeekday" value="${s.gameMinutesWeekday}" aria-label="Spiele Minuten Montag bis Freitag">
+      <input class="field num" type="number" min="0" max="600" data-set="gameMinutesWeekend" value="${s.gameMinutesWeekend}" aria-label="Spiele Minuten am Wochenende">
+    </div>
+    <div class="row"><label class="switch"><input type="checkbox" data-set="useWindow" ${s.useWindow ? 'checked' : ''}> Nur zu bestimmten Uhrzeiten</label>
+      ${s.useWindow ? `<span class="pair">von <input class="field" style="width:auto" type="time" data-set="allowFrom" value="${esc(s.allowFrom)}">
+      bis <input class="field" style="width:auto" type="time" data-set="allowTo" value="${esc(s.allowTo)}"></span>` : ''}</div>
   </section>
 
   <section class="panel">
     <h2>⭐ Aufgaben für mehr Zeit</h2>
-    <p class="hint">Ist die Zeit um, sieht dein Kind diese Aufgaben. Erledigt es eine, bestätigst du mit der PIN
-      ${Sync.loggedIn ? 'oder per Anfrage auf deinem Handy' : ''} – dann gibt es die Minuten und einen Stern.</p>
-    <div class="task-list">${taskRows}</div>
+    <p class="hint">Ist die Zeit um, sieht dein Kind diese Aufgaben. Erledigt es eine, bestätigst du mit der PIN${Sync.loggedIn ? ' oder per Anfrage auf deinem Handy' : ''} – dann gibt es die Minuten und einen Stern.</p>
+    <div class="task-list">${taskRows || '<p class="hint">Noch keine Aufgaben.</p>'}</div>
     <div class="row"><button class="btn" data-act="add-task">+ Eigene Aufgabe</button></div>
-    ${presets.length ? `<p class="hint">Ideen (antippen zum Hinzufügen):</p>
-    <div class="row presets">${presets.map(([e, t, m]) => `<button class="btn preset" data-preset="${esc(JSON.stringify([e, t, m]))}">${e} ${esc(t)} · ${m} Min</button>`).join('')}</div>` : ''}
+    ${presets.length ? `<details class="more">
+      <summary>💡 Ideen zum Antippen (${presets.length})</summary>
+      <div class="row presets">${presets.map(([e, t, m]) => `<button class="btn preset" data-preset="${esc(JSON.stringify([e, t, m]))}">${e} ${esc(t)} · ${m} Min</button>`).join('')}</div>
+    </details>` : ''}
+    <h3 class="sub">Regeln für Bonus-Minuten</h3>
+    <div class="row"><label>Gelten für</label>
+      <select class="field" style="width:auto" data-set="bonusFor">
+        <option value="both" ${s.bonusFor === 'both' ? 'selected' : ''}>YouTube und Spiele</option>
+        <option value="video" ${s.bonusFor === 'video' ? 'selected' : ''}>nur YouTube</option>
+        <option value="games" ${s.bonusFor === 'games' ? 'selected' : ''}>nur Spiele</option>
+      </select></div>
+    <div class="row"><label>Höchstens pro Tag (Minuten)</label><input class="field num" type="number" min="0" max="600" data-set="maxBonusPerDay" value="${s.maxBonusPerDay}"></div>
   </section>
 
   <section class="panel">
@@ -114,32 +136,9 @@ function renderParent() {
       <div class="stat"><small>Serie</small><b>🔥 ${streakDays()} Tage</b></div>
     </div>
     <div class="row"><label>Sterne pro neuem Sticker</label><input class="field num" type="number" min="1" max="50" data-set="starsPerSticker" value="${s.starsPerSticker}"></div>
-  </section>
+  </section>`)}
 
-  <section class="panel">
-    <h2>⏱️ Zeitlimit</h2>
-    <p class="hint">YouTube und Spiele haben getrennte Zeitkonten.</p>
-    <div class="row"><label>📺 YouTube: Minuten pro Tag (Mo–Fr)</label><input class="field num" type="number" min="0" max="600" data-set="minutesWeekday" value="${s.minutesWeekday}"></div>
-    <div class="row"><label>📺 YouTube: Minuten pro Tag (Sa/So)</label><input class="field num" type="number" min="0" max="600" data-set="minutesWeekend" value="${s.minutesWeekend}"></div>
-    <div class="row"><label>🎮 Spiele: Minuten pro Tag (Mo–Fr)</label><input class="field num" type="number" min="0" max="600" data-set="gameMinutesWeekday" value="${s.gameMinutesWeekday}"></div>
-    <div class="row"><label>🎮 Spiele: Minuten pro Tag (Sa/So)</label><input class="field num" type="number" min="0" max="600" data-set="gameMinutesWeekend" value="${s.gameMinutesWeekend}"></div>
-    <div class="row"><label>Minuten aus Aufgaben gelten für</label>
-      <select class="field" style="width:auto" data-set="bonusFor">
-        <option value="both" ${s.bonusFor === 'both' ? 'selected' : ''}>YouTube und Spiele</option>
-        <option value="video" ${s.bonusFor === 'video' ? 'selected' : ''}>nur YouTube</option>
-        <option value="games" ${s.bonusFor === 'games' ? 'selected' : ''}>nur Spiele</option>
-      </select></div>
-    <div class="row"><label>Max. Bonus-Minuten durch Aufgaben pro Tag</label><input class="field num" type="number" min="0" max="600" data-set="maxBonusPerDay" value="${s.maxBonusPerDay}"></div>
-    <div class="row"><label class="switch"><input type="checkbox" data-set="useWindow" ${s.useWindow ? 'checked' : ''}> Nur zu bestimmten Uhrzeiten erlaubt</label></div>
-    <div class="row"><label>Von / Bis</label>
-      <input class="field" style="width:auto" type="time" data-set="allowFrom" value="${esc(s.allowFrom)}">
-      <input class="field" style="width:auto" type="time" data-set="allowTo" value="${esc(s.allowTo)}"></div>
-  </section>
-
-  <section class="panel" id="insights-panel"><h2>📈 Auswertung</h2><p class="hint">Lade …</p></section>
-
-  ${gamesPanelHtml(s)}
-
+  ${page('videos', `
   <section class="panel">
     <h2>📺 Erlaubte Kanäle & Videos</h2>
     <p class="hint">YouTube-Link einfügen: Kanal, Playlist oder einzelnes Video. Nur das hier Freigegebene kann dein Kind sehen.</p>
@@ -149,27 +148,26 @@ function renderParent() {
     </div>
     <div class="src-list">${srcRows}</div>
     <div class="row"><button class="btn" data-act="refresh">🔄 Alle Videos neu laden</button></div>
-    <details>
+    ${yt ? '' : `<details class="more">
       <summary>Hilfe: Kanal ohne API-Schlüssel hinzufügen</summary>
       <p class="hint">Ohne Schlüssel funktionieren Video- und Playlist-Links sowie Kanal-Links mit Kanal-ID
         (<code>youtube.com/channel/UC…</code>). Die Kanal-ID findest du am Computer auf der Kanalseite unter
         „…mehr“ → „Kanal teilen“ → „Kanal-ID kopieren“. Mit einem API-Schlüssel funktionieren auch
         <code>@Name</code>-Links und es werden immer Videotitel angezeigt.</p>
-    </details>
+    </details>`}
   </section>
 
   ${suggestionsPanelHtml()}
 
   <section class="panel">
-    <h2>⚙️ Optionen</h2>
+    <h2>🎬 Anzeige</h2>
     <div class="row"><label class="switch"><input type="checkbox" data-set="hideShorts" ${s.hideShorts ? 'checked' : ''}> YouTube-Shorts ausblenden</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="showTitles" ${s.showTitles ? 'checked' : ''}> Videotitel anzeigen</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="autoplayNext" ${s.autoplayNext ? 'checked' : ''}> Nächstes Video automatisch abspielen</label></div>
-    <div class="row"><label>YouTube-API-Schlüssel (optional)</label>
-      <input class="field" style="flex:1 1 260px" data-set="apiKey" value="${esc(s.apiKey)}" placeholder="AIza…" autocomplete="off"></div>
-    ${serverKey() ? `<p class="hint">✅ Auf dem Kinderkino-Server ist ein zentraler YouTube-Schlüssel hinterlegt – hier musst du nichts eintragen.</p>` : ''}
-    <details>
-      <summary>Wie bekomme ich einen API-Schlüssel? (kostenlos, ca. 5 Minuten)</summary>
+    <details class="more" ${serverKey() || s.apiKey ? '' : 'open'}>
+      <summary>🔑 Eigener YouTube-API-Schlüssel ${serverKey() ? '(nicht nötig)' : '(optional)'}</summary>
+      ${serverKey() ? '<p class="hint">✅ Auf dem Kinderkino-Server ist ein zentraler Schlüssel hinterlegt – hier musst du nichts eintragen.</p>' : ''}
+      <div class="row"><input class="field" style="flex:1 1 260px" data-set="apiKey" value="${esc(s.apiKey)}" placeholder="AIza…" autocomplete="off" aria-label="YouTube-API-Schlüssel"></div>
       <ol class="hint">
         <li>console.cloud.google.com öffnen und mit einem Google-Konto anmelden.</li>
         <li>Neues Projekt anlegen (z. B. „Kinderkino“).</li>
@@ -178,7 +176,24 @@ function renderParent() {
         <li>Empfohlen: Schlüssel auf die Adresse dieser App (HTTP-Referrer) beschränken.</li>
       </ol>
     </details>
-    <div class="row"><button class="btn" data-act="change-pin">🔑 PIN ändern</button></div>
+  </section>`)}
+
+  ${page('games', gamesPanelHtml(s))}
+
+  ${page('stats', `
+  <section class="panel" id="insights-panel"><h2>📈 Auswertung</h2><p class="hint">Lade …</p></section>
+  <section class="panel" id="history-panel"><h2>🕘 Verlauf</h2><p class="hint">Lade …</p></section>`)}
+
+  ${page('device', `
+  <section class="panel">
+    <h2>👤 Elternkonto</h2>
+    ${accountSummaryHtml()}
+  </section>
+
+  <section class="panel">
+    <h2>🔑 PIN</h2>
+    <p class="hint">Die PIN schützt den Elternbereich auf den Geräten deines Kindes.</p>
+    <div class="row"><button class="btn" data-act="change-pin">PIN ändern</button></div>
   </section>
 
   ${Sync.loggedIn && device.role === 'kid' ? `<section class="panel" id="media-panel">
@@ -195,25 +210,55 @@ function renderParent() {
     <a class="btn primary" href="kinderkino-${APK_VERSION}.apk" download>App herunterladen (Version ${APK_VERSION})</a>
   </section>` : ''}
 
-  <section class="panel">
-    <h2>👤 Elternkonto</h2>
-    ${accountSummaryHtml()}
-  </section>
-
   ${Sync.loggedIn ? '' : `<section class="panel">
-    <h2>💾 Ohne Konto auf anderes Tablet übertragen</h2>
-    <p class="hint">Einstellungen kopieren und auf dem anderen Gerät hier einfügen. Bequemer geht es mit einem Elternkonto.</p>
-    <textarea class="field" id="backup"></textarea>
-    <div class="row">
-      <button class="btn" data-act="export">Einstellungen anzeigen &amp; kopieren</button>
-      <button class="btn" data-act="import">Einfügen &amp; übernehmen</button>
-    </div>
-  </section>`}`;
+    <details class="more">
+      <summary>💾 Ohne Konto auf anderes Tablet übertragen</summary>
+      <p class="hint">Einstellungen kopieren und auf dem anderen Gerät hier einfügen. Bequemer geht es mit einem Elternkonto.</p>
+      <textarea class="field" id="backup"></textarea>
+      <div class="row">
+        <button class="btn" data-act="export">Einstellungen anzeigen &amp; kopieren</button>
+        <button class="btn" data-act="import">Einfügen &amp; übernehmen</button>
+      </div>
+    </details>
+  </section>`}`)}`;
+  renderToday();
   renderNativePanel();
   Live.renderPanel();
   Live.renderHistory();
   renderInsights();
   renderMediaState();
+}
+
+/** Gewählter Reiter im Elternbereich (bleibt beim Neuzeichnen erhalten). */
+let lastPending = 0;
+let parentTab = (() => { try { return localStorage.getItem('kk.parentTab') || 'today'; } catch { return 'today'; } })();
+function setParentTab(k) {
+  parentTab = k;
+  try { localStorage.setItem('kk.parentTab', k); } catch { /* egal */ }
+  $$('#parent-body .ptab').forEach((t) => { const on = t.dataset.ptab === k; t.classList.toggle('active', on); t.setAttribute('aria-selected', on); });
+  $$('#parent-body .ptab-page').forEach((p) => (p.hidden = p.dataset.page !== k));
+  const nav = $('#parent-body .ptabs'); if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView();
+}
+
+/** Zeitkarten „Heute“ (werden alle 15 s mit dem Live-Stand aufgefrischt). */
+function renderToday() {
+  const el = $('#today-cards'); if (!el) return;
+  const s = settings;
+  const card = (o) => {
+    const pct = o.total > 0 ? Math.min(100, Math.round((o.used / 60) / o.total * 100)) : 100;
+    const rem = Math.ceil(o.rem / 60);
+    return `<div class="today-card ${rem <= 0 ? 'over' : ''}">
+      <div class="tc-head">${o.icon} ${o.label}</div>
+      <div class="tc-big">${rem <= 0 ? 'Zeit ist um' : `${rem} <small>Min übrig</small>`}</div>
+      <div class="tc-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+      <small class="muted">${o.verb} ${fmtMin(o.used)} von ${o.total} Min · Grundzeit ${o.base}${o.bonus ? ` + Aufgaben ${o.bonus}` : ''}${o.extra ? ` ${o.extra > 0 ? '+' : '−'} Extra ${Math.abs(o.extra)}` : ''}${o.note ? '<br>' + o.note : ''}</small>
+      <div class="tc-add"><span class="muted">Mehr Zeit:</span>${[5, 15, 30].map((m) => `<button class="btn small" data-${o.attr}="${m}">+${m}</button>`).join('')}</div>
+    </div>`;
+  };
+  el.innerHTML = card({ icon: '📺', label: 'YouTube', verb: 'geschaut', used: usedSecToday(), rem: remainingSec(), total: totalMinutes(), base: baseMinutes(),
+    bonus: s.bonusFor === 'games' ? 0 : bonusMinToday(), extra: extraMinToday(), attr: 'extra', note: inAllowedWindow() ? '' : '🌙 Gerade keine erlaubte Uhrzeit' })
+    + card({ icon: '🎮', label: 'Spiele', verb: 'gespielt', used: gameUsedSecToday(), rem: gameRemainingSec(), total: gameTotalMinutes(), base: gameBaseMinutes(),
+      bonus: s.bonusFor === 'video' ? 0 : bonusMinToday(), extra: gameExtraMinToday(), attr: 'gextra', note: s.gamesEnabled === false ? 'Spiele-Bereich ist ausgeblendet' : '' });
 }
 
 /** Kindergerät: Sind Kamera und Mikrofon schon freigegeben? */
@@ -365,19 +410,25 @@ function gamesPanelHtml(s) {
   const off = s.gamesOff || [];
   const rows = GameKit.games.map((g) => {
     const st = GameKit.stars(g.id); const done = Object.keys(st).length;
-    return `<div class="row game-row"><label class="switch"><input type="checkbox" data-act="toggle-game" data-game="${g.id}" ${off.includes(g.id) ? '' : 'checked'}>
-      ${g.emoji} <b>${esc(g.title)}</b></label>
-      <small class="hint">${g.learning ? '🧠 Lernspiel · ' : ''}${done} / ${g.total} Level · ⭐ ${GameKit.totalStars(g.id)} / ${g.total * 3}</small></div>`;
+    const prog = g.endless ? `endlos · ⭐ ${GameKit.bankTotal(g.id)} gesammelt` : `${done} / ${g.total} Level · ⭐ ${GameKit.totalStars(g.id)} / ${g.total * 3}`;
+    return `<div class="game-row">
+      <label class="switch"><input type="checkbox" data-act="toggle-game" data-game="${g.id}" ${off.includes(g.id) ? '' : 'checked'}>
+        <span class="gr-emoji">${g.emoji}</span><span class="gr-info"><b>${esc(g.title)}</b><small>${g.learning ? '🧠 Lernspiel · ' : ''}${prog}</small></span></label>
+    </div>`;
   }).join('');
   return `<section class="panel">
-    <h2>🎮 Spiele</h2>
-    <p class="hint">Fünf Spiele zum Knobeln, Programmieren, Lesen und Rechnen. Jedes Level hat ein klares Ende, Fortschritt gibt es nur durchs Können,
-      und nach drei geschafften Leveln schlägt das Spiel eine Pause vor. Spiele haben ein eigenes Zeitkonto (siehe ⏱️ Zeitlimit).</p>
+    <h2>🎮 Spiele-Bereich</h2>
+    <p class="hint">Spiele zum Knobeln, Programmieren, Lesen und Rechnen – Fortschritt gibt es nur durchs Können, und nach einer Weile schlägt das Spiel eine Pause vor.
+      Spiele haben ein eigenes Zeitkonto (Reiter ⏱️ Zeit &amp; Aufgaben).</p>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gamesEnabled" ${s.gamesEnabled !== false ? 'checked' : ''}> Spiele-Bereich anzeigen</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="learnGamesFree" ${s.learnGamesFree ? 'checked' : ''}> Lernspiele (Buchstaben, Zahlen, Robo) zählen nicht zur Zeit</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameSpeech" ${s.gameSpeech !== false ? 'checked' : ''}> Aufgaben vorlesen</label></div>
-    <div class="row"><label class="switch"><input type="checkbox" data-set="gameMusic" ${s.gameMusic !== false ? 'checked' : ''}> Hintergrundmusik (Bruno, Klotzkiste, Ruhe-Ecke)</label></div>
-    ${rows}
+    <div class="row"><label class="switch"><input type="checkbox" data-set="gameMusic" ${s.gameMusic !== false ? 'checked' : ''}> Hintergrundmusik</label></div>
+  </section>
+  <section class="panel">
+    <h2>Welche Spiele?</h2>
+    <p class="hint">Ausgeschaltete Spiele sieht dein Kind nicht.</p>
+    <div class="game-list">${rows}</div>
   </section>`;
 }
 
@@ -391,7 +442,7 @@ parentBody.addEventListener('change', (e) => {
     saveSettings();
     if (k === 'hideShorts') { cache = {}; saveCache(); refreshAll(true).then(() => screen === 'parent' && renderParent()); }
     if (k === 'apiKey' && settings.apiKey) refreshAll(true).then(() => screen === 'parent' && renderParent());
-    if (['minutesWeekday', 'minutesWeekend', 'gameMinutesWeekday', 'gameMinutesWeekend', 'bonusFor', 'maxBonusPerDay', 'starsPerSticker'].includes(k)) renderParent();
+    if (['minutesWeekday', 'minutesWeekend', 'gameMinutesWeekday', 'gameMinutesWeekend', 'bonusFor', 'maxBonusPerDay', 'starsPerSticker', 'useWindow', 'gamesEnabled'].includes(k)) renderParent();
     updateTimers();
     return;
   }
@@ -424,6 +475,7 @@ parentBody.addEventListener('keydown', (e) => { if (e.target.id === 'add-src' &&
 
 parentBody.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ptab) return setParentTab(b.dataset.ptab);
   if (b.dataset.native) {
     const n = b.dataset.native;
     if (n === 'removeDeviceOwner' && !confirm('Geräteinhaber-Rechte entfernen? Danach ist nur noch die einfache Bildschirm-Fixierung möglich.')) return;

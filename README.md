@@ -23,6 +23,8 @@ Startbildschirm legen.
 
 **Für Eltern**
 - Elternbereich hinter einer 4-stelligen PIN. Auf dem eigenen Handy („Eltern-Gerät“) öffnet er sich ohne PIN.
+  Er ist in Reiter aufgeteilt: 🏠 Heute (Anfragen, Restzeit, schnell Minuten dazugeben), ⏱️ Zeit & Aufgaben,
+  📺 Videos, 🎮 Spiele, 📈 Auswertung (mit Verlauf) und ⚙️ Gerät & Konto. Neue Anfragen öffnen automatisch „Heute“.
 - Kanäle, Playlists oder einzelne Videos freigeben. Einzelne Videos lassen sich ausblenden, Shorts ebenfalls.
 - Minuten pro Tag (Mo–Fr und Sa/So getrennt), Höchstzahl an Bonus-Minuten, optional Uhrzeitfenster („Schlafenszeit“).
 - Aufgaben frei definieren: Emoji, Name, Minuten, wie oft pro Tag. Dazu gibt es eine Ideenliste zum Antippen.
@@ -118,7 +120,7 @@ Die Android-App zeigt dieselbe Web-App wie der Browser, hat aber einen eigenen S
 und im Browser muss man sich jeweils einmal mit dem Elternkonto anmelden. Welche Geräte angemeldet sind,
 zeigt „👀 Jetzt gerade“.
 
-Im Elternbereich (mit Elternkonto) zeigt **„👀 Jetzt gerade“** für jedes Kindergerät, was gerade läuft
+Im Elternbereich (mit Elternkonto) zeigt unter 🏠 Heute **„👀 Geräte gerade“** für jedes Kindergerät, was gerade läuft
 (Video, Kanal, seit wann, pausiert), wie viel Zeit heute noch übrig ist und wie viel auf welchem Gerät
 geschaut wurde. Geräte lassen sich mit ✏️ benennen. **„🕘 Verlauf“** listet, was wann wie lange
 angesehen wurde (die letzten 7 Tage auswählbar, gespeichert 180 Tage).
@@ -168,7 +170,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - Aufgaben werden vorgelesen (🗣️ wiederholt). Im Browser per Web-Sprachausgabe, in der Android-App ab Version 1.2 über die Sprachausgabe des Geräts.
 - Gegen „Sucht“: Jedes Level hat ein klares Ende, Sterne gibt es nur durch Können (keine Zufallsbelohnungen), nach drei geschafften Leveln schlägt das Spiel eine Pause vor.
 - 🌙 **Ruhe-Ecke:** kurze Atemübung mit Ballon (oben in der Spiele-Übersicht und automatisch beim Pause-Knopf).
-- **Zwei Timer:** Spiele haben ein eigenes Zeitkonto (🎮), getrennt von YouTube (⏳); beide sind im Elternbereich unter Zeitlimit einstellbar. Bonus-Minuten aus Aufgaben gelten wahlweise für beide, nur Videos oder nur Spiele. Unter Heute lässt sich jedes Konto einzeln aufstocken. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
+- **Zwei Timer:** Spiele haben ein eigenes Zeitkonto (🎮), getrennt von YouTube (⏳); beide sind im Elternbereich unter ⏱️ Zeit & Aufgaben einstellbar. Bonus-Minuten aus Aufgaben gelten wahlweise für beide, nur Videos oder nur Spiele. Unter Heute lässt sich jedes Konto einzeln aufstocken. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
 - Der Fortschritt (Sterne je Level) wird im Konto gespeichert (Collection `progress`) und zwischen den Geräten abgeglichen.
 - **Auswertung** im Elternbereich: Minuten pro Tag (YouTube/Spiele) der letzten 7 Tage und je Spiel ein Vergleich mit der Vorwoche (geschaffte Level, Trefferquote, bei Eulen-Wache Reaktionszeit und vorschnelles Tippen, bei Merk-Zug die Merkspanne). Beobachtungen, keine Diagnose.
 - Die Live-Ansicht zeigt, welches Spiel und Level gerade läuft. Spiele erscheinen auch im Verlauf.

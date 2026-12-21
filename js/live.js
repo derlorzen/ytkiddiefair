@@ -206,15 +206,11 @@ const Live = {
   },
 
   renderPanel() {
+    if (typeof renderToday === 'function') renderToday();
     const el = $('#live-panel'); if (!el) return;
-    const rem = remainingSec(); const total = totalMinutes();
-    const head = `<div class="live-head">
-        <div class="live-rem ${rem <= 0 ? 'over' : ''}"><small>Heute noch</small><b>${rem <= 0 ? 'Zeit ist um' : Math.ceil(rem / 60) + ' Min'}</b></div>
-        <div class="live-sub">📺 geschaut ${fmtMin(usedSecToday())} von ${total} Min${!inAllowedWindow() ? ' · gerade keine Video-Zeit' : ''}<br>🎮 Spiele: noch ${Math.ceil(gameRemainingSec() / 60)} von ${gameTotalMinutes()} Min (gespielt ${fmtMin(gameUsedSecToday())})</div>
-      </div>`;
 
     if (!this.pb) {
-      el.innerHTML = `<h2>👀 Jetzt gerade</h2>${head}
+      el.innerHTML = `<h2>👀 Geräte gerade</h2>
         <p class="hint">Mit einem Elternkonto siehst du hier live, was auf den Kindergeräten läuft, und kannst die Kamera einschalten oder mit deinem Kind sprechen.</p>`;
       return;
     }
@@ -259,7 +255,7 @@ const Live = {
       </div>`;
     }).join('');
 
-    el.innerHTML = `<h2>👀 Jetzt gerade</h2>${head}
+    el.innerHTML = `<h2>👀 Geräte gerade</h2>
       ${rows || '<p class="hint">Noch kein Kindergerät gemeldet. Melde dich auf dem Tablet deines Kindes mit demselben Elternkonto an.</p>'}`;
   },
 
