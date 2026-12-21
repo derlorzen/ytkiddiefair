@@ -16,6 +16,7 @@ COPY index.html styles.css games.css config.js manifest.webmanifest sw.js /pb/pb
 COPY js /pb/pb_public/js
 COPY vendor /pb/pb_public/vendor
 COPY icons /pb/pb_public/icons
+COPY assets /pb/pb_public/assets
 COPY downloads/ /pb/pb_public/
 
 EXPOSE 8090
