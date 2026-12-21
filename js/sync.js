@@ -199,11 +199,14 @@ const Sync = {
 
   /** Fähigkeiten des Servers abfragen (z. B. zentraler YouTube-Schlüssel). */
   youtubeProxy: store.get('kk.ytProxy', false),
+  tts: store.get('kk.tts', false),
   async loadServerConfig() {
     try {
       const c = await this.pb.send('/api/kk/config', { method: 'GET' });
       this.youtubeProxy = !!(c && c.youtube);
-    } catch { this.youtubeProxy = false; }
+      this.tts = !!(c && c.tts);
+    } catch { this.youtubeProxy = false; this.tts = false; }
+    store.set('kk.tts', this.tts);
     store.set('kk.ytProxy', this.youtubeProxy);
   },
 

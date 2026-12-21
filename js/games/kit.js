@@ -21,6 +21,11 @@ const Speech = {
   },
   say(text, { rate = 0.92 } = {}) {
     if (!text || settings.gameSpeech === false) return;
+    this.seq++;
+    if (this.useServer()) { this.server(text, rate, this.seq); return; }
+    this.device(text, rate);
+  },
+  device(text, rate) {
     if (typeof Music !== 'undefined') Music.duck(900 + text.length * 75 / rate);
     if (Native.available) {
       Native.call('speak', { text, rate }).catch(() => this.web(text, rate));
@@ -28,10 +33,48 @@ const Speech = {
     }
     this.web(text, rate);
   },
+
+  /* Natürliche Stimme (Piper auf dem Kinderkino-Server), Gerätestimme als Ersatz */
+  seq: 0, src: null, bufs: new Map(), failUntil: 0,
+  useServer() {
+    return settings.voice !== 'device' && window.Sync && Sync.loggedIn && Sync.tts && Date.now() > this.failUntil;
+  },
+  clean(text) { return String(text).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim(); },
+  async server(text, rate, seq) {
+    const t = this.clean(text); if (!t) return;
+    const r = Math.round(rate * 20) / 20;
+    const key = r + '|' + t;
+    try {
+      const ctx = Sfx.audio(); if (!ctx) throw new Error('kein Audio');
+      let buf = this.bufs.get(key);
+      if (!buf) {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
+        const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
+        clearTimeout(to);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        buf = await ctx.decodeAudioData(await res.arrayBuffer());
+        this.bufs.set(key, buf);
+        if (this.bufs.size > 120) this.bufs.delete(this.bufs.keys().next().value);
+      }
+      if (seq !== this.seq) return;                // inzwischen etwas anderes gesagt oder gestoppt
+      this.stopServer(); this.web('', rate);       // laufende Gerätestimme beenden
+      const src = ctx.createBufferSource(); const g = ctx.createGain();
+      g.gain.value = 1.0; src.buffer = buf; src.connect(g).connect(ctx.destination);
+      if (typeof Music !== 'undefined') Music.duck(buf.duration * 1000 + 300);
+      src.start(); this.src = src;
+      src.onended = () => { if (this.src === src) this.src = null; };
+    } catch (err) {
+      if (seq !== this.seq) return;
+      this.failUntil = Date.now() + 60000;         // eine Minute lang Gerätestimme, dann neu versuchen
+      this.device(text, rate);
+    }
+  },
+  stopServer() { try { this.src && this.src.stop(); } catch { /* schon zu Ende */ } this.src = null; },
   web(text, rate) {
     if (!('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
+      if (!text) return;
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'de-DE'; u.rate = rate; u.pitch = 1.05;
       if (this.voice || this.pickVoice()) u.voice = this.voice;
@@ -39,6 +82,7 @@ const Speech = {
     } catch { /* keine Sprachausgabe */ }
   },
   stop() {
+    this.seq++; this.stopServer();
     if (Native.available) Native.call('stopSpeak').catch(() => {});
     try { speechSynthesis.cancel(); } catch { /* egal */ }
   },

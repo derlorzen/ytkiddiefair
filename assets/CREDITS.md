@@ -21,3 +21,6 @@ Alle Dateien in diesem Ordner stammen aus freien Quellen und wurden für Kinderk
 Selbst gezeichnet (im selben Stil): Knochen, Tropenhelm, Forscherzelt, Lok und Wagen im Merk-Zug, Häuser im Logik-Detektiv. Die Titelbilder der Spiele sind aus den Kenney-Teilen zusammengesetzt (Schrift: Inter, SIL Open Font License).
 
 Grafikbibliothek für Bruno: PixiJS 7.4.2 (`vendor/pixi-legacy.min.js`), MIT-Lizenz.
+
+## Stimme
+- Piper (rhasspy/piper, MIT) mit der Stimme „Ramona“ (de_DE-ramona-low, Piper-Voices). Wird beim Bauen des Docker-Images geladen und läuft auf dem Server.

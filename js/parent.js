@@ -455,6 +455,11 @@ function gamesPanelHtml(s) {
     <div class="row"><label class="switch"><input type="checkbox" data-set="gamesEnabled" ${s.gamesEnabled !== false ? 'checked' : ''}> Spiele-Bereich anzeigen</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="learnGamesFree" ${s.learnGamesFree ? 'checked' : ''}> Lernspiele (Buchstaben, Zahlen, Robo) zählen nicht zur Zeit</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameSpeech" ${s.gameSpeech !== false ? 'checked' : ''}> Aufgaben vorlesen</label></div>
+    ${Sync.tts ? `<div class="row"><label>Stimme</label>
+      <select class="field" style="width:auto" data-set="voice">
+        <option value="server" ${s.voice !== 'device' ? 'selected' : ''}>Ramona (natürliche Stimme vom Server)</option>
+        <option value="device" ${s.voice === 'device' ? 'selected' : ''}>Stimme des Geräts</option>
+      </select><button class="btn" data-act="voice-test">🔊 Probe</button></div>` : ''}
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameMusic" ${s.gameMusic !== false ? 'checked' : ''}> Hintergrundmusik</label></div>
   </section>
   <section class="panel">
@@ -554,6 +559,7 @@ parentBody.addEventListener('click', async (e) => {
     try { await navigator.share({ title: 'Kinderkino', text: `Einladung zu Kinderkino: Öffne ${location.origin}, gehe in den Elternbereich → Konto → „Ich habe einen Einladungscode“ und gib ${familyInvite.code} ein.` }); } catch { /* abgebrochen */ }
     return;
   }
+  if (act === 'voice-test') { Speech.say('Hallo! So klinge ich, wenn ich dir die Aufgaben vorlese.'); return; }
   if (act === 'fam-join') { accountMode = 'join'; return show('account'); }
   if (act === 'fam-name') {
     try { await Sync.setName($('#fam-name').value.trim()); toast('Name gespeichert ✔'); } catch { toast('Keine Verbindung zum Server'); }
