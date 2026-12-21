@@ -21,6 +21,7 @@ const Speech = {
   },
   say(text, { rate = 0.92 } = {}) {
     if (!text || settings.gameSpeech === false) return;
+    if (typeof Music !== 'undefined') Music.duck(900 + text.length * 75 / rate);
     if (Native.available) {
       Native.call('speak', { text, rate }).catch(() => this.web(text, rate));
       return;
@@ -45,33 +46,68 @@ const Speech = {
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => Speech.pickVoice();
 const say = (t, o) => Speech.say(t, o);
 
-/* ---------- Töne (ohne Dateien, per WebAudio) ---------- */
+/* ---------- Töne: echte Geräusche (assets/sfx), bis sie geladen sind ersatzweise erzeugte Töne ---------- */
 const Sfx = {
   ctx: null,
   on: store.get('kk.sfx', true),
-  tone(freq, dur = 0.12, type = 'sine', when = 0, vol = 0.18) {
-    if (!this.on) return;
+  buf: {},
+  loading: null,
+  NAMES: ['click', 'good', 'bad', 'bump', 'coin', 'jump', 'line', 'win', 'step', 'stomp', 'hurt', 'up', 'over', 'fanfare', 'gem', 'drop', 'rotate'],
+  VOL: { click: 0.5, step: 0.35, bump: 0.6, rotate: 0.5, drop: 0.7, win: 0.8, fanfare: 0.8, over: 0.7 },
+  audio() {
     try {
       this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
       if (this.ctx.state === 'suspended') this.ctx.resume();
-      const t = this.ctx.currentTime + when;
-      const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+    } catch { this.ctx = null; }
+    return this.ctx;
+  },
+  /** Alle Geräusche einmal laden (beim ersten Ton). */
+  preload() {
+    if (this.loading || !this.audio()) return;
+    this.loading = Promise.all(this.NAMES.map(async (n) => {
+      try {
+        const r = await fetch('assets/sfx/' + n + '.mp3'); if (!r.ok) return;
+        const data = await r.arrayBuffer();
+        this.buf[n] = await new Promise((res, rej) => this.ctx.decodeAudioData(data, res, rej));
+      } catch { /* dann eben der Ersatzton */ }
+    }));
+  },
+  tone(freq, dur = 0.12, type = 'sine', when = 0, vol = 0.18) {
+    const ctx = this.audio(); if (!ctx) return;
+    try {
+      const t = ctx.currentTime + when;
+      const o = ctx.createOscillator(); const g = ctx.createGain();
       o.type = type; o.frequency.setValueAtTime(freq, t);
       g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
     } catch { /* kein Ton */ }
   },
-  play(name) {
+  play(name, { rate = 1, vol = 1 } = {}) {
+    if (!this.on) return;
+    this.preload();
+    const b = this.buf[name];
+    if (b && this.ctx) {
+      try {
+        const s = this.ctx.createBufferSource(); const g = this.ctx.createGain();
+        s.buffer = b; s.playbackRate.value = rate; g.gain.value = (this.VOL[name] || 0.7) * vol;
+        s.connect(g); g.connect(this.ctx.destination); s.start();
+        return;
+      } catch { /* weiter mit Ersatzton */ }
+    }
     const n = {
       click: () => this.tone(660, 0.05, 'triangle'),
       good: () => { this.tone(660, 0.1); this.tone(880, 0.14, 'sine', 0.09); },
       bad: () => { this.tone(220, 0.18, 'triangle'); },
       bump: () => this.tone(140, 0.12, 'square', 0, 0.08),
       coin: () => { this.tone(988, 0.06, 'square', 0, 0.07); this.tone(1319, 0.12, 'square', 0.06, 0.07); },
+      gem: () => { this.tone(1319, 0.08, 'sine'); this.tone(1760, 0.16, 'sine', 0.08); },
       jump: () => this.tone(520, 0.1, 'triangle', 0, 0.1),
       line: () => [523, 659, 784].forEach((f, i) => this.tone(f, 0.1, 'triangle', i * 0.07)),
       win: () => [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', i * 0.12)),
+      fanfare: () => [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'square', i * 0.12, 0.08)),
       step: () => this.tone(420, 0.04, 'sine', 0, 0.08),
+      rotate: () => this.tone(560, 0.05, 'triangle', 0, 0.1),
+      drop: () => this.tone(120, 0.1, 'square', 0, 0.08),
       stomp: () => { this.tone(300, 0.06, 'square', 0, 0.09); this.tone(600, 0.08, 'square', 0.05, 0.07); },
       hurt: () => [440, 330, 220].forEach((f, i) => this.tone(f, 0.12, 'sawtooth', i * 0.09, 0.08)),
       up: () => [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'square', i * 0.07, 0.07)),
@@ -80,7 +116,45 @@ const Sfx = {
     if (n) n();
   },
 };
-const sfx = (n) => Sfx.play(n);
+const sfx = (n, o) => Sfx.play(n, o);
+
+/* ---------- Hintergrundmusik: leise, in Schleife, wird beim Vorlesen noch leiser ---------- */
+const Music = {
+  el: null, gain: null, track: '', level: 0.32, duckUntil: 0, timer: null,
+  enabled() { return Sfx.on && settings.gameMusic !== false; },
+  play(track) {
+    if (!this.enabled()) return this.stop();
+    if (this.track === track && this.el && !this.el.paused) return;
+    this.stop();
+    const el = new Audio('assets/music/' + track + '.mp3');
+    el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+    this.el = el; this.track = track;
+    const ctx = Sfx.audio();
+    try {
+      // Lautstärke über WebAudio, damit sie auch auf dem iPad regelbar ist
+      if (ctx) { const src = ctx.createMediaElementSource(el); this.gain = ctx.createGain(); src.connect(this.gain); this.gain.connect(ctx.destination); }
+    } catch { this.gain = null; }
+    this.apply(true);
+    el.play().catch(() => { /* erst nach dem nächsten Tippen */ document.addEventListener('pointerdown', () => { if (this.el === el) el.play().catch(() => {}); }, { once: true }); });
+    clearInterval(this.timer); this.timer = setInterval(() => this.apply(), 250);
+  },
+  apply(now) {
+    if (!this.el) return;
+    const v = (performance.now() < this.duckUntil ? 0.35 : 1) * this.level;
+    if (this.gain && Sfx.ctx) this.gain.gain.setTargetAtTime(v, Sfx.ctx.currentTime, now ? 0.01 : 0.25);
+    else this.el.volume = v;
+  },
+  /** Während gesprochen wird, Musik leiser stellen (Dauer grob nach Textlänge). */
+  duck(ms) { this.duckUntil = Math.max(this.duckUntil, performance.now() + ms); this.apply(); },
+  pause() { if (this.el) this.el.pause(); },
+  resume() { if (this.el && this.enabled()) this.el.play().catch(() => {}); },
+  stop() {
+    clearInterval(this.timer); this.timer = null;
+    if (this.el) { try { this.el.pause(); this.el.src = ''; } catch { /* egal */ } }
+    this.el = null; this.gain = null; this.track = '';
+  },
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) Music.pause(); else if (screen === 'game') Music.resume(); });
 
 /* ---------- Hilfen für Spiele ---------- */
 const rnd = (n) => Math.floor(Math.random() * n);
@@ -312,13 +386,15 @@ const GameKit = {
     try { this.inst = g.play(stage, i, api) || {}; }
     catch (e) { console.error(e); toast('Ups, dieses Level klemmt.'); this.inst = null; }
     this.logStart();
+    if (Sfx.on) Sfx.preload();
+    if (g.music) Music.play(g.music);
     if (window.Live) Live.reportSoon();
   },
 
   stopGame() {
     if (this.inst && this.inst.destroy) { try { this.inst.destroy(); } catch (e) { console.warn(e); } }
     this.inst = null;
-    Speech.stop();
+    Speech.stop(); Music.stop();
     this.logEnd();
   },
 
@@ -329,7 +405,7 @@ const GameKit = {
     this.setStars(g.id, i, stars);
     const rec = this.statRec(g.id); rec.wins++; rec.stars += stars; this.saveStatsSoon();
     this.winsInRow++;
-    sfx('win');
+    Music.pause(); sfx('win');
     const last = i >= g.total - 1;
     const pause = this.winsInRow >= 3 && this.winsInRow % 3 === 0;
     $('#win-stars').innerHTML = [1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : ''}">⭐</span>`).join('');
@@ -401,6 +477,8 @@ $('#btn-game-say').addEventListener('click', () => {
 $('#btn-game-sfx').addEventListener('click', () => {
   Sfx.on = !Sfx.on; store.set('kk.sfx', Sfx.on);
   $('#btn-game-sfx').textContent = Sfx.on ? '🔊' : '🔇';
+  if (!Sfx.on) Music.stop();
+  else if (GameKit.mode === 'play' && GameKit.current && GameKit.current.music) Music.play(GameKit.current.music);
 });
 $('#btn-game-sfx').textContent = Sfx.on ? '🔊' : '🔇';
 $('#game-stage').addEventListener('click', (e) => {

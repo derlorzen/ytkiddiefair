@@ -1,6 +1,8 @@
 /* Bruno der Forscher – ein Jump-'n'-Run im Stil der 90er: 3 Leben, Extraleben, Checkpoint, GAME OVER.
  * Die Level entstehen aus festen Bausteinen mit festem Zufallsstartwert (jedes Level sieht immer gleich aus)
- * und sind so gebaut, dass jeder Sprung mit Brunos Sprungkraft machbar ist. */
+ * und sind so gebaut, dass jeder Sprung mit Brunos Sprungkraft machbar ist.
+ * Grafik: Kenney-Figuren und -Kacheln, Dinos aus dem „2D Dinosaur Set“ (alle CC0, siehe assets/CREDITS.md),
+ * gezeichnet mit PixiJS (WebGL, ersatzweise Canvas). PixiJS und die Bilder werden erst beim Spielstart geladen. */
 'use strict';
 
 (() => {
@@ -9,128 +11,46 @@
   const G = 0.022, JUMP = 0.43, MAXV = 0.105, FALL = 0.38;
   const SOLID = new Set(['#', '=', '?', 'B']);
   const PER_LIFE = 25;                // so viele Knochen geben ein Extraleben
+  const ASSETS = 'assets/games/bruno/';
+  const VIEW_ROWS = 9.5;              // so viele Reihen sind zu sehen (größere Figuren als das ganze Level)
 
   const THEMES = [
-    { name: 'Dino-Wiese', emoji: '🌼', sky: ['#8fd3ff', '#d9f3ff'], dirt: '#8a5a33', top: '#5cc84d', hill: '#9fe08a', liquid: '#3aa0e8', enemies: ['bronto'] },
-    { name: 'Farnwald', emoji: '🌳', sky: ['#9fdcc0', '#e3f7ea'], dirt: '#6e4a2c', top: '#3f9e4a', hill: '#6fbf73', liquid: '#3aa0e8', enemies: ['bronto', 'raptor'] },
-    { name: 'Muschelstrand', emoji: '🏝️', sky: ['#7fc8ff', '#fff2cf'], dirt: '#d9b26f', top: '#f1d48a', hill: '#ffe3a3', liquid: '#2b8fd6', enemies: ['trike', 'bronto'] },
-    { name: 'Feuerberg', emoji: '🌋', sky: ['#ffb38a', '#ffe1c2'], dirt: '#5b4250', top: '#8c6a7a', hill: '#c49aa3', liquid: '#ff6a2b', enemies: ['stego', 'trike', 'raptor'] },
+    { name: 'Dino-Wiese', emoji: '🌼', ground: 'grass', bg: 0, sky: 0xd5f1fb, liquid: 'water', enemies: ['bronto'],
+      deco: ['e_tree', 'e_treeSmall_green1', 'e_bush1', 'i_bush', 'i_mushroomRed', 'i_plantPurple', 'e_tree'] },
+    { name: 'Farnwald', emoji: '🌳', ground: 'grass', bg: 1, sky: 0xd5f1fb, liquid: 'water', enemies: ['bronto', 'raptor'],
+      deco: ['e_treePine', 'e_treePine', 'e_tree', 'e_bush2', 'i_bush', 'i_mushroomBrown'] },
+    { name: 'Muschelstrand', emoji: '🏝️', ground: 'sand', bg: 2, sky: 0xd8f6fb, liquid: 'water', enemies: ['trike', 'bronto'],
+      deco: ['e_treePalm', 'e_treePalm', 'i_rock', 'e_bush1', 'i_plantPurple'] },
+    { name: 'Feuerberg', emoji: '🌋', ground: 'stone', bg: 3, sky: 0xd9eefa, liquid: 'lava', enemies: ['stego', 'trike', 'raptor'],
+      deco: ['e_treeLongOrange', 'e_treeOrange', 'e_bushOrange1', 'i_rock'] },
   ];
+  // h: Höhe der Figur in Kacheln (die Trefferfläche bleibt 0,8 × 0,8 – das Spiel verzeiht also etwas)
   const EN = {
-    bronto: { name: 'Mini-Bronto', col: '#7cc46a', speed: 0.018, ledge: true, stomp: true },
-    raptor: { name: 'Flitz-Raptor', col: '#f08c3a', speed: 0.04, ledge: false, stomp: true },
-    trike: { name: 'Drei-Horn', col: '#6a9be0', speed: 0.03, ledge: false, stomp: true },
-    stego: { name: 'Stachel-Dino', col: '#b07ad6', speed: 0.022, ledge: true, stomp: false },
-    ptero: { name: 'Flugsaurier', col: '#e06a7a', speed: 0.02, fly: true, stomp: true },
+    bronto: { name: 'Mini-Bronto', tex: 'd_bronto', h: 1.35, speed: 0.018, ledge: true, stomp: true },
+    raptor: { name: 'Flitz-Raptor', tex: 'd_raptor', h: 1.2, speed: 0.04, ledge: false, stomp: true },
+    trike: { name: 'Drei-Horn', tex: 'd_trike', h: 1.0, speed: 0.03, ledge: false, stomp: true },
+    stego: { name: 'Stachel-Dino', tex: 'd_stego', h: 1.15, speed: 0.022, ledge: true, stomp: false, tint: 0xc9a2ff },
+    ptero: { name: 'Flugsaurier', tex: 'd_ptero', w: 2.0, speed: 0.02, fly: true, stomp: true },
   };
   const LEVELS_PER_WORLD = 8;
 
-
-  /* ---------- Selbst gezeichnete Figuren (Bruno der Forscher und die Dinos) ---------- */
-  const ART = {
-    paint(c, S, spec) {
-      const [kind, arg] = spec.split(':');
-      c.save(); c.scale(S, S); c.lineCap = 'round'; c.lineJoin = 'round';
-      if (kind === 'explorer') this.explorer(c, arg); else this.dino(c, kind, Number(arg) || 0);
-      c.restore();
-    },
-    ell(c, x, y, rx, ry, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); },
-    tri(c, pts, col) { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]); c.closePath(); c.fill(); },
-    line(c, x1, y1, x2, y2, w, col) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); },
-    eye(c, x, y, r = 0.035) { this.ell(c, x, y, r, r, '#fff'); this.ell(c, x + r * 0.3, y, r * 0.55, r * 0.55, '#222'); },
-
-    /** Bruno: Tropenhelm, Hemd, Rucksack, Lupe – schaut nach rechts. pose: 0–3 Laufen, idle, air */
-    explorer(c, pose) {
-      const run = pose === 'idle' ? 0 : pose === 'air' ? 1 : Number(pose);
-      const a = pose === 'idle' ? 0 : pose === 'air' ? 0.1 : [0.11, 0.04, -0.11, -0.04][run];
-      // Beine
-      this.line(c, 0.48, 0.68, 0.48 + a, pose === 'air' ? 0.84 : 0.9, 0.09, '#5b4632');
-      this.line(c, 0.5, 0.68, 0.5 - a, 0.9, 0.09, '#6b5440');
-      this.ell(c, 0.5 + a + 0.03, 0.91, 0.06, 0.03, '#3b2a1d'); this.ell(c, 0.52 - a + 0.03, 0.91, 0.06, 0.03, '#3b2a1d');
-      // Rucksack
-      c.fillStyle = '#8a5a2b'; c.beginPath(); c.roundRect(0.27, 0.4, 0.15, 0.25, 0.04); c.fill();
-      c.fillStyle = '#6e4420'; c.fillRect(0.29, 0.5, 0.11, 0.03);
-      // Körper (Hemd mit Taschen und Gürtel)
-      c.fillStyle = '#d9b56b'; c.beginPath(); c.roundRect(0.37, 0.4, 0.25, 0.31, 0.07); c.fill();
-      c.fillStyle = '#5b4632'; c.fillRect(0.37, 0.62, 0.25, 0.04);
-      c.fillStyle = '#c49c4f'; c.fillRect(0.52, 0.47, 0.06, 0.05);
-      // Arm mit Lupe
-      const ax = pose === 'air' ? 0.7 : 0.62 - a * 0.8, ay = pose === 'air' ? 0.36 : 0.6;
-      this.line(c, 0.5, 0.46, ax, ay, 0.075, '#d9b56b');
-      this.ell(c, ax, ay, 0.04, 0.04, '#f2c39b');
-      this.line(c, ax + 0.02, ay - 0.01, ax + 0.08, ay - 0.06, 0.025, '#6e4420');
-      c.strokeStyle = '#555'; c.lineWidth = 0.022; c.beginPath(); c.arc(ax + 0.11, ay - 0.09, 0.045, 0, Math.PI * 2); c.stroke();
-      this.ell(c, ax + 0.11, ay - 0.09, 0.035, 0.035, 'rgba(170,220,255,.6)');
-      // Kopf
-      this.ell(c, 0.52, 0.29, 0.13, 0.13, '#f2c39b');
-      this.ell(c, 0.6, 0.27, 0.02, 0.025, '#2a1d14');
-      c.strokeStyle = '#a0522d'; c.lineWidth = 0.018; c.beginPath(); c.arc(0.58, 0.33, 0.04, 0.2, 1.6); c.stroke();
-      this.ell(c, 0.47, 0.32, 0.025, 0.02, 'rgba(255,120,120,.35)');
-      // Tropenhelm
-      this.ell(c, 0.5, 0.2, 0.235, 0.04, '#d8c690');
-      c.fillStyle = '#efe2b8'; c.beginPath(); c.ellipse(0.5, 0.19, 0.16, 0.13, 0, Math.PI, 0); c.fill();
-      c.fillStyle = '#8a5a2b'; c.fillRect(0.34, 0.16, 0.32, 0.03);
-      this.ell(c, 0.5, 0.06, 0.03, 0.02, '#d8c690');
-    },
-
-    /** Dinos schauen nach rechts. ph: Lauf- oder Flügelphase */
-    dino(c, kind, ph) {
-      const col = EN[kind].col, dark = 'rgba(0,0,0,.22)', light = 'rgba(255,255,255,.32)';
-      if (kind === 'ptero') {
-        const f = [-0.2, 0.02, 0.18][ph];
-        this.tri(c, [0.42, 0.5, 0.58, 0.5, 0.06, 0.42 + f], col);
-        this.tri(c, [0.42, 0.5, 0.6, 0.52, 0.94, 0.42 + f], col);
-        this.tri(c, [0.42, 0.5, 0.58, 0.5, 0.06, 0.42 + f], dark);
-        this.ell(c, 0.5, 0.53, 0.13, 0.08, col);
-        this.ell(c, 0.5, 0.56, 0.08, 0.04, light);
-        this.ell(c, 0.66, 0.44, 0.08, 0.06, col);
-        this.tri(c, [0.6, 0.41, 0.48, 0.3, 0.64, 0.38], col);            // Kamm
-        this.tri(c, [0.72, 0.42, 0.9, 0.46, 0.72, 0.48], '#f6c560');      // Schnabel
-        this.eye(c, 0.68, 0.42, 0.028);
-        this.line(c, 0.45, 0.6, 0.43, 0.68, 0.025, '#f6c560'); this.line(c, 0.55, 0.6, 0.57, 0.68, 0.025, '#f6c560');
-        return;
-      }
-      const a = ph ? 0.05 : -0.05;
-      const raptor = kind === 'raptor';
-      const by = raptor ? 0.56 : 0.63;
-      // Schwanz
-      this.tri(c, [0.34, by - 0.07, 0.34, by + 0.08, 0.02, by - (raptor ? 0.1 : 0.02)], col);
-      if (kind === 'stego') { this.tri(c, [0.06, by - 0.04, 0.02, by - 0.14, 0.1, by - 0.05], '#f6c560'); this.tri(c, [0.13, by - 0.03, 0.11, by - 0.14, 0.18, by - 0.04], '#f6c560'); }
-      // Beine (hinten dunkler)
-      const legTop = by + 0.06, legLen = raptor ? 0.34 : 0.26;
-      this.line(c, 0.42 - a, legTop, 0.42 - a * 2, legTop + legLen, 0.09, col); this.line(c, 0.42 - a, legTop, 0.42 - a * 2, legTop + legLen, 0.09, dark);
-      // Rückenplatten
-      if (kind === 'stego') for (let k = 0; k < 4; k++) { const x = 0.32 + k * 0.1; this.tri(c, [x - 0.05, by - 0.08, x, by - 0.27 + Math.abs(k - 1.5) * 0.04, x + 0.05, by - 0.08], k % 2 ? '#ff9f43' : '#ff6b4a'); }
-      // Körper
-      this.ell(c, 0.48, by, raptor ? 0.17 : 0.2, raptor ? 0.11 : 0.15, col);
-      this.ell(c, 0.5, by + (raptor ? 0.04 : 0.06), raptor ? 0.1 : 0.13, raptor ? 0.04 : 0.06, light);
-      if (raptor) for (let k = 0; k < 3; k++) this.line(c, 0.4 + k * 0.07, by - 0.09, 0.43 + k * 0.07, by - 0.03, 0.025, dark);
-      if (kind === 'bronto' || kind === 'trike') { this.ell(c, 0.42, by - 0.06, 0.03, 0.025, dark); this.ell(c, 0.53, by - 0.09, 0.025, 0.02, dark); }
-      this.line(c, 0.56 + a, legTop, 0.56 + a * 2, legTop + legLen, 0.09, col);
-      // Köpfe
-      if (kind === 'bronto') {
-        this.line(c, 0.6, by - 0.05, 0.78, 0.26, 0.11, col);
-        this.ell(c, 0.83, 0.24, 0.1, 0.07, col);
-        this.eye(c, 0.85, 0.21); c.strokeStyle = '#333'; c.lineWidth = 0.015; c.beginPath(); c.arc(0.86, 0.25, 0.04, 0.3, 1.3); c.stroke();
-      } else if (raptor) {
-        this.line(c, 0.6, by - 0.04, 0.7, by - 0.14, 0.08, col);
-        this.ell(c, 0.77, by - 0.16, 0.13, 0.075, col);
-        this.tri(c, [0.74, by - 0.11, 0.9, by - 0.12, 0.76, by - 0.08], '#fff');   // Zähnchen-Lächeln
-        this.eye(c, 0.78, by - 0.19, 0.03);
-        this.line(c, 0.6, by + 0.01, 0.68, by + 0.05, 0.035, col);                   // Ärmchen
-      } else if (kind === 'trike') {
-        this.ell(c, 0.67, by - 0.07, 0.13, 0.14, '#4b7bc4');                         // Nackenschild
-        this.ell(c, 0.76, by + 0.0, 0.13, 0.1, col);
-        this.tri(c, [0.74, by - 0.08, 0.98, by - 0.16, 0.78, by - 0.03], '#fff6e0');   // Hörner
-        this.tri(c, [0.84, by - 0.01, 0.98, by - 0.03, 0.86, by + 0.03], '#fff6e0');
-        this.tri(c, [0.86, by + 0.02, 0.96, by + 0.06, 0.86, by + 0.08], '#f6c560');   // Schnabel
-        this.eye(c, 0.78, by - 0.03, 0.03);
-      } else {                                                                       // Stegosaurus
-        this.ell(c, 0.72, by + 0.06, 0.1, 0.065, col);
-        this.eye(c, 0.75, by + 0.04, 0.026);
-      }
-    },
-  };
+  /* ---------- PixiJS und Bilder nachladen (einmal pro Sitzung) ---------- */
+  let assetsP = null;
+  function loadAssets() {
+    if (assetsP) return assetsP;
+    assetsP = new Promise((res, rej) => {
+      if (window.PIXI) return res();
+      const s = document.createElement('script');
+      s.src = 'vendor/pixi-legacy.min.js'; s.onload = () => res(); s.onerror = () => rej(new Error('pixi'));
+      document.head.appendChild(s);
+    }).then(async () => {
+      const sheet = await PIXI.Assets.load(ASSETS + 'atlas.json');
+      const bgs = await Promise.all([0, 1, 2, 3].map((i) => PIXI.Assets.load(`${ASSETS}bg${i}.jpg`)));
+      return { tx: sheet.textures, bgs };
+    });
+    assetsP.catch(() => { assetsP = null; });
+    return assetsP;
+  }
 
   /* ---------- Levelbau ---------- */
   function genLevel(li) {
@@ -259,11 +179,12 @@
     stage.innerHTML = `<div class="bruno-wrap">
       <div class="bruno-hud"><span class="b-lives"></span><span class="b-meat"></span><span class="b-cp"></span></div>
       <div class="arcade-main"><canvas></canvas>
+        <div class="bruno-load"><div><span class="bl-spin">🧭</span><p>Bruno packt seinen Rucksack …</p></div></div>
         <div class="arcade-over" hidden><div><h2>GAME OVER</h2><p></p><button class="btn big primary" data-b="again">↻ Nochmal</button></div></div></div>
       <div class="bruno-pad"><div><button data-p="left" aria-label="Links">◀</button><button data-p="right" aria-label="Rechts">▶</button></div>
         <div><button data-p="jump" aria-label="Springen">⤒</button></div></div></div>`;
-    const cv = stage.querySelector('canvas'); const g = cv.getContext('2d');
-    const over = stage.querySelector('.arcade-over');
+    const cv = stage.querySelector('canvas');
+    const over = stage.querySelector('.arcade-over'), loadEl = stage.querySelector('.bruno-load');
     const hudL = stage.querySelector('.b-lives'), hudM = stage.querySelector('.b-meat'), hudC = stage.querySelector('.b-cp');
 
     // Zustand
@@ -272,30 +193,36 @@
     let stateT = 0, cpOn = false, shield = false, inv = 0;
     const meat = LV.meat.map(([x, y]) => ({ x, y, taken: false }));
     const items = [];                 // Schutzhelme aus ?-Blöcken
-    const pops = [];                  // kleine Anzeigen (+1)
     let ents = [];
     const movers = LV.movers.map((m) => ({ ...m }));
-    const P = { x: 2, y: 0, w: 0.78, h: 0.9, vx: 0, vy: 0, ground: false, face: 1, coy: 0, buf: 0, on: null };
+    const P = { x: 2, y: 0, w: 0.78, h: 0.9, vx: 0, vy: 0, ground: false, face: 1, coy: 0, buf: 0, on: null, dist: 0 };
     const input = { left: false, right: false, jump: false, jumpEdge: false };
-    let cam = 0, T = 32, dead = false, raf = 0, last = 0, acc = 0;
+    let cam = 0, camY = H - VIEW_ROWS, viewH = VIEW_ROWS, T = 32, viewW = 20, dead = false, raf = 0, last = 0, acc = 0;
+    let R = null;                     // Zeichen-Teil (sobald PixiJS geladen ist)
+    const fx = new Proxy({}, { get: (_, k) => (R && R.fx[k]) || (() => {}) });   // Effekte, bis dahin wirkungslos
 
     const tile = (x, y) => (x < 0 || x >= width ? '#' : y < 0 || y >= H ? ' ' : map[y][x]);
     const solid = (x, y) => SOLID.has(tile(x, y));
     const groundY = (x) => { for (let y = 0; y < H; y++) if (solid(x, y)) return y; return H; };
 
     function resetEnts() {
-      ents = LV.ents.map((e) => ({ ...e, x: e.sx, y: e.sy, w: 0.8, h: 0.8, vx: 0, vy: 0, dir: -1, alive: true, squash: 0, t: Math.random() * 6 }));
+      ents = LV.ents.map((e, k) => ({ ...e, k, x: e.sx, y: e.sy, w: 0.8, h: 0.8, vx: 0, vy: 0, dir: -1, alive: true, squash: 0, t: Math.random() * 6 }));
       movers.forEach((m, k) => { m.x = LV.movers[k].x; });
     }
     function spawnAt() {
       const sx = cpOn ? LV.cp.x : 2;
       P.x = sx + 0.1; P.y = groundY(sx) - P.h; P.vx = P.vy = 0; P.face = 1; P.on = null; inv = 60;
       resetEnts(); state = 'play';
+      cam = Math.max(0, Math.min(width - viewW, P.x - viewW * 0.38)); camY = camTargetY();
+      fx.respawn();
     }
+    function camTargetY() { return Math.max(0, Math.min(H - viewH, P.y + P.h - viewH * 0.62)); }
     function hud() {
-      hudL.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
-      hudM.textContent = `🦴 ${got} / ${meatTotal}`;
-      hudC.textContent = cpOn ? '🚩 Checkpoint' : '';
+      const heart = `<img src="${ASSETS}heart.png" alt="">`;
+      hudL.innerHTML = lives > 0 ? (lives <= 5 ? heart.repeat(lives) : `${heart}×${lives}`) : `<img src="${ASSETS}heart_empty.png" alt="">`;
+      hudL.setAttribute('aria-label', lives + ' Leben');
+      hudM.innerHTML = `<img src="${ASSETS}bone.png" alt="Knochen"> ${got} / ${meatTotal}` + (shield ? ` <img src="${ASSETS}helmet.png" alt="Helm">` : '');
+      hudC.innerHTML = cpOn ? `<img src="${ASSETS}flag.png" alt="Checkpoint">` : '';
     }
 
     /* ---------- Kollision ---------- */
@@ -326,37 +253,39 @@
       }
     }
     function bump(tx, ty) {
+      fx.bumpBlock(tx, ty);
       if (tile(tx, ty) !== '?') { sfx('bump'); return; }
       map[ty][tx] = 'B';
+      fx.usedBlock(tx, ty);
       const kind = LV.blocks[tx + ',' + ty];
-      if (kind === 'egg') { items.push({ x: tx + 0.1, y: ty - 0.9, t: 0 }); sfx('up'); }
-      else { addMeat(); pops.push({ x: tx + 0.5, y: ty - 0.3, t: 0, e: '🦴' }); }
+      if (kind === 'egg') { items.push({ x: tx + 0.1, y: ty - 0.9, t: 0 }); sfx('up'); fx.newItem(items[items.length - 1]); }
+      else { addMeat(tx + 0.5, ty - 0.3); fx.bonePop(tx + 0.5, ty - 0.2); }
       // Gegner auf dem Block werden umgeworfen
       ents.forEach((e) => { if (e.alive && Math.abs(e.x + e.w / 2 - (tx + 0.5)) < 0.9 && Math.abs(e.y + e.h - ty) < 0.2) kill(e); });
     }
-    function addMeat() {
+    function addMeat(x, y) {
       got++; sinceLife++; sfx('coin');
-      if (sinceLife >= PER_LIFE) { sinceLife = 0; lives++; sfx('up'); pops.push({ x: P.x + 0.4, y: P.y - 0.4, t: 0, e: '1UP' }); api.say('Extraleben!'); }
+      fx.sparkle(x, y);
+      if (sinceLife >= PER_LIFE) { sinceLife = 0; lives++; sfx('up'); fx.text('1UP', P.x + 0.4, P.y - 0.4); api.say('Extraleben!'); }
       hud();
     }
     const overlap = (a, b, pad = 0) => a.x + a.w - pad > b.x && a.x + pad < b.x + b.w && a.y + a.h - pad > b.y && a.y + pad < b.y + b.h;
-    function kill(e) { e.alive = false; e.squash = 40; sfx('stomp'); }
+    function kill(e) { e.alive = false; e.squash = 40; sfx('stomp'); fx.stars(e.x + e.w / 2, e.y + 0.2, 7); }
 
     function hurt() {
       if (inv > 0 || state !== 'play') return;
-      if (shield) { shield = false; inv = 100; sfx('hurt'); api.say('Puh, der Helm hat dich geschützt!'); return; }
+      if (shield) { shield = false; inv = 100; sfx('hurt'); fx.shake(10); fx.helmetLost(); hud(); api.say('Puh, der Helm hat dich geschützt!'); return; }
       die();
     }
     function die() {
       if (state !== 'play') return;
-      state = 'dying'; stateT = 0; P.vy = -0.38; P.vx = 0; deaths++; lives--; shield = false; sfx('hurt'); hud();
+      state = 'dying'; stateT = 0; P.vy = -0.38; P.vx = 0; deaths++; lives--; shield = false; sfx('hurt'); fx.shake(16); hud();
     }
 
     /* ---------- Ein Schritt (1/60 s) ---------- */
     function step() {
       frame++;
       movers.forEach((m) => { m.x += m.v; if (m.x < m.x0 || m.x > m.x1) { m.v = -m.v; m.x = Math.max(m.x0, Math.min(m.x1, m.x)); } });
-      pops.forEach((p) => p.t++); while (pops.length && pops[0].t > 50) pops.shift();
       if (state === 'dying') {
         stateT++; P.vy = Math.min(FALL, P.vy + G); P.y += P.vy;
         if (stateT > 80) {
@@ -376,16 +305,19 @@
       if (Math.abs(P.vx) < 0.002) P.vx = 0;
       if (input.jumpEdge) { P.buf = 7; input.jumpEdge = false; }
       if (P.ground) P.coy = 6; else if (P.coy > 0) P.coy--;
-      if (P.buf > 0) { P.buf--; if (P.coy > 0) { P.vy = -JUMP; P.coy = 0; P.buf = 0; P.on = null; sfx('jump'); } }
+      if (P.buf > 0) { P.buf--; if (P.coy > 0) { P.vy = -JUMP; P.coy = 0; P.buf = 0; P.on = null; sfx('jump'); fx.dust(P.x + P.w / 2, P.y + P.h, 4); } }
       P.vy += G * (!input.jump && P.vy < 0 ? 2.2 : 1);
       P.vy = Math.min(FALL, P.vy);
       if (P.on) {
         const m = P.on;
         if (P.x + P.w > m.x && P.x < m.x + m.w && Math.abs(P.y + P.h - m.y) < 0.08) P.x += m.v; else P.on = null;
       }
+      const wasGround = P.ground, fallV = P.vy;
       moveX(P);
       if (P.x < 0) { P.x = 0; P.vx = 0; }
       moveY(P, true);
+      if (P.ground && !wasGround && fallV > 0.2) fx.dust(P.x + P.w / 2, P.y + P.h, fallV > 0.3 ? 7 : 4);
+      if (P.ground) P.dist += Math.abs(P.vx);
       if (P.ground && P.on && P.vy === 0) { /* steht auf Floß */ } else if (!P.ground) P.on = null;
       if (P.y > H + 1) { die(); return; }
 
@@ -395,20 +327,21 @@
         if (tile(tx, sy) === '^' && P.y + P.h > sy + 0.45 && P.x + P.w > tx + 0.15 && P.x < tx + 0.85) { hurt(); break; }
       }
       // Knochen & Helme
-      for (const m of meat) if (!m.taken && overlap(P, { x: m.x + 0.2, y: m.y + 0.2, w: 0.6, h: 0.6 })) { m.taken = true; addMeat(); }
+      for (const m of meat) if (!m.taken && overlap(P, { x: m.x + 0.2, y: m.y + 0.2, w: 0.6, h: 0.6 })) { m.taken = true; addMeat(m.x + 0.5, m.y + 0.5); }
       for (const it of items) {
         it.t++;
-        if (!it.taken && overlap(P, { x: it.x, y: it.y, w: 0.8, h: 0.8 })) { it.taken = true; shield = true; sfx('up'); api.say('Ein Schutzhelm! Jetzt hält Bruno einen Zusammenstoß aus.'); }
+        if (!it.taken && overlap(P, { x: it.x, y: it.y, w: 0.8, h: 0.8 })) { it.taken = true; shield = true; sfx('up'); fx.sparkle(it.x + 0.4, it.y + 0.4); hud(); api.say('Ein Schutzhelm! Jetzt hält Bruno einen Zusammenstoß aus.'); }
       }
       // Checkpoint
-      if (LV.cp && !cpOn && P.x > LV.cp.x - 0.2) { cpOn = true; sfx('good'); api.say('Checkpoint!'); hud(); }
+      if (LV.cp && !cpOn && P.x > LV.cp.x - 0.2) { cpOn = true; sfx('good'); fx.confetti(LV.cp.x + 0.5, LV.cp.y - 1.2, 14); api.say('Checkpoint!'); hud(); }
       // Ziel
       if (P.x + P.w > LV.goal.x + 0.4) {
-        state = 'goal'; stateT = 0; sfx('win');
+        state = 'goal'; stateT = 0; sfx('fanfare'); Music.pause();
+        fx.confetti(LV.goal.x + 0.8, LV.goal.y - 2.5, 40);
         const share = meatTotal ? got / meatTotal : 1;
         const stars = 1 + (share >= 0.8 ? 1 : 0) + (deaths === 0 ? 1 : 0);
         api.say(stars === 3 ? 'Geschafft! Alles gesammelt und kein Leben verloren!' : 'Bruno ist am Forscherzelt!');
-        setTimeout(() => { if (!dead) api.win(stars); }, 1300);
+        setTimeout(() => { if (!dead) api.win(stars); }, 1600);
         return;
       }
       // Gegner
@@ -417,7 +350,7 @@
         if (Math.abs(e.x - P.x) > 22) continue;  // nur in der Nähe aktiv
         const def = EN[e.type];
         if (def.fly) {
-          e.t += 0.05; e.x = e.sx + Math.sin(e.t * 0.6) * 1.5; e.y = e.sy + Math.sin(e.t * 1.7) * 1.1;
+          e.t += 0.05; const nx = e.sx + Math.sin(e.t * 0.6) * 1.5; e.dir = nx >= e.x ? 1 : -1; e.x = nx; e.y = e.sy + Math.sin(e.t * 1.7) * 1.1;
         } else {
           e.vx = e.dir * def.speed;
           if (moveX(e)) e.dir = -e.dir;
@@ -435,137 +368,227 @@
         }
       }
       // Kamera
-      const viewW = cv.width / T;
       const target = Math.max(0, Math.min(width - viewW, P.x - viewW * 0.38));
       cam += (target - cam) * 0.12;
+      camY += (camTargetY() - camY) * 0.08;
     }
 
     function gameOver() {
-      state = 'over'; sfx('over');
+      state = 'over'; sfx('over'); Music.stop();
       over.querySelector('p').textContent = `Bruno hat keine Leben mehr. Du hattest ${got} von ${meatTotal} Knochen.`;
       over.hidden = false;
       api.say('Game Over! Bruno hat keine Leben mehr. Probier es nochmal!');
       setTimeout(() => over.querySelector('button').focus(), 30);
     }
 
-    /* ---------- Zeichnen ---------- */
-    const sprites = new Map();
-    function sprite(e, px, flip) {
-      const key = e + px + (flip ? 'f' : '');
-      let c = sprites.get(key);
-      if (!c) {
-        c = document.createElement('canvas'); c.width = c.height = Math.ceil(px * 1.25);
-        const x = c.getContext('2d');
-        if (flip) { x.translate(c.width, 0); x.scale(-1, 1); }
-        if (e.startsWith('@')) ART.paint(x, c.width, e.slice(1));
-        else {
-          x.font = `${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-          x.textAlign = 'center'; x.textBaseline = 'middle';
-          x.fillText(e, c.width / 2, c.height / 2 + px * 0.06);
-        }
-        sprites.set(key, c);
-      }
-      return c;
-    }
-    function drawSprite(e, tx, ty, size = 1, flip = false, sy = 1) {
-      const px = Math.round(T * size); const c = sprite(e, px, flip);
-      const cx = (tx - cam) * T, cy = ty * T;
-      if (sy !== 1) { g.save(); g.translate(cx, cy + c.height / 2); g.scale(1, sy); g.drawImage(c, -c.width / 2, -c.height / 2 - c.height * (1 - sy) * 0); g.restore(); return; }
-      g.drawImage(c, cx - c.width / 2, cy - c.height / 2);
-    }
-    function draw() {
-      const cw = cv.width, ch = cv.height;
-      const sky = g.createLinearGradient(0, 0, 0, ch); sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
-      g.fillStyle = sky; g.fillRect(0, 0, cw, ch);
-      // Hügel & Wolken (Parallaxe)
-      g.fillStyle = th.hill;
-      for (let k = -1; k < cw / (T * 9) + 2; k++) {
-        const base = Math.floor(cam * 0.35 / 9) + k; const hx = (base * 9 - cam * 0.35) * T;
-        const hr = (3 + ((base * 7) % 3)) * T;
-        g.beginPath(); g.arc(hx + 4 * T, ch - 2 * T, hr, Math.PI, 0); g.fill();
-      }
-      g.fillStyle = 'rgba(255,255,255,.85)';
-      for (let k = -1; k < cw / (T * 14) + 2; k++) {
-        const base = Math.floor(cam * 0.15 / 14) + k; const cx = (base * 14 - cam * 0.15) * T + T * 3; const cy = T * (1.5 + (base * 5 % 3) * 0.8);
-        g.beginPath(); g.arc(cx, cy, T * 0.8, 0, 7); g.arc(cx + T * 0.9, cy - T * 0.3, T, 0, 7); g.arc(cx + T * 1.9, cy, T * 0.75, 0, 7); g.fill();
-      }
-      const x0 = Math.max(0, Math.floor(cam) - 1), x1 = Math.min(width - 1, Math.ceil(cam + cw / T) + 1);
-      // Wasser / Lava in Löchern
-      g.fillStyle = th.liquid;
-      const wave = Math.sin(frame / 20) * T * 0.08;
-      for (let x = x0; x <= x1; x++) if (!solid(x, H - 1)) g.fillRect((x - cam) * T - 0.5, ch - T * 0.8 + wave, T + 1, T * 0.8);
-      // Kacheln
-      for (let x = x0; x <= x1; x++) for (let y = 0; y < H; y++) {
+    /* ---------- Zeichnen mit PixiJS ---------- */
+    function makeRenderer(A) {
+      const tx = A.tx;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const renderer = PIXI.autoDetectRenderer({ view: cv, width: 300, height: 200, resolution: dpr, autoDensity: true,
+        antialias: false, backgroundColor: th.sky, powerPreference: 'low-power' });
+      const root = new PIXI.Container();
+      const bg = new PIXI.TilingSprite(A.bgs[th.bg], 300, 200);
+      const cloudL = new PIXI.Container();
+      const world = new PIXI.Container();
+      root.addChild(bg, cloudL, world);
+      const decoL = new PIXI.Container(), liquidL = new PIXI.Container(), tileL = new PIXI.Container();
+      const itemL = new PIXI.Container(), enemyL = new PIXI.Container(), playerL = new PIXI.Container(), fxL = new PIXI.Container();
+      world.addChild(decoL, liquidL, tileL, itemL, enemyL, playerL, fxL);
+      const spr = (name, x, y, w, h, ax = 0, ay = 0) => {
+        const s = new PIXI.Sprite(tx[name]); s.anchor.set(ax, ay); s.position.set(x, y);
+        if (w != null) s.width = w; if (h != null) s.height = h; return s;
+      };
+      const r = seeded(li * 31 + 5);
+
+      // Kacheln in Abschnitten zu je 16 Spalten (nur sichtbare Abschnitte werden gezeichnet)
+      const CH = 16; const chunks = [];
+      const chunk = (x, L) => { const k = Math.floor(x / CH); const key = L === decoL ? 'd' + k : 't' + k; let c = chunks.find((q) => q.key === key); if (!c) { c = new PIXI.Container(); c.key = key; c.k = k; L.addChild(c); chunks.push(c); } return c; };
+      const isG = (x, y) => (x < 0 || x >= width ? true : y < 0 ? false : y >= H ? true : map[y][x] === '#');
+      const blockSpr = {};
+      for (let x = 0; x < width; x++) for (let y = 0; y < H; y++) {
         const c = map[y][x]; if (c === ' ') continue;
-        const px = (x - cam) * T, py = y * T;
+        let name;
         if (c === '#') {
-          g.fillStyle = th.dirt; g.fillRect(px - 0.5, py, T + 1, T + 0.5);
-          if (!solid(x, y - 1)) { g.fillStyle = th.top; g.fillRect(px - 0.5, py, T + 1, T * 0.32); g.beginPath(); for (let k = 0; k < 3; k++) g.arc(px + T * (k + 0.5) / 3, py + T * 0.32, T * 0.12, 0, Math.PI); g.fill(); }
-          else if ((x * 7 + y * 3) % 5 === 0) { g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.arc(px + T * 0.5, py + T * 0.5, T * 0.12, 0, 7); g.fill(); }
-        } else if (c === '=') {
-          g.fillStyle = '#c0703c'; g.fillRect(px + 1, py + 1, T - 2, T - 2);
-          g.strokeStyle = '#8a4a22'; g.lineWidth = 2; g.strokeRect(px + 2, py + 2, T - 4, T - 4);
-          g.beginPath(); g.moveTo(px + 2, py + T / 2); g.lineTo(px + T - 2, py + T / 2); g.moveTo(px + T / 2, py + 2); g.lineTo(px + T / 2, py + T / 2); g.stroke();
-        } else if (c === '?' || c === 'B') {
-          g.fillStyle = c === '?' ? '#ffc93c' : '#a7865c'; g.beginPath(); g.roundRect(px + 1, py + 1, T - 2, T - 2, T * 0.18); g.fill();
-          g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.stroke();
-          if (c === '?') { g.fillStyle = '#fff'; g.font = `900 ${Math.round(T * 0.7)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', px + T / 2, py + T / 2 + Math.sin(frame / 10) * 1.5); }
-        } else if (c === '^') {
-          g.fillStyle = '#d8d8e0'; g.strokeStyle = '#7a7a88'; g.lineWidth = 1.5;
-          for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(px + k * T / 3, py + T); g.lineTo(px + (k + 0.5) * T / 3, py + T * 0.35); g.lineTo(px + (k + 1) * T / 3, py + T); g.closePath(); g.fill(); g.stroke(); }
-        }
+          const top = !isG(x, y - 1);
+          name = `t_${th.ground}` + (top ? (!isG(x - 1, y) && isG(x + 1, y) ? 'Left' : !isG(x + 1, y) && isG(x - 1, y) ? 'Right' : 'Mid') : 'Center');
+        } else name = { '=': 'i_brickBrown', '?': 'i_boxItem', B: 'i_boxItem_disabled', '^': 'i_spikes' }[c];
+        const s = spr(name, x, y, 1, 1);
+        chunk(x, tileL).addChild(s);
+        if (c === '?' || c === 'B') blockSpr[x + ',' + y] = s;
+      }
+      // Wasser oder Lava in den Löchern
+      const liq = [];
+      for (let x = -2; x < width + 2; x++) {
+        if (x >= 0 && x < width && solid(x, H - 1)) continue;
+        if (x < 0 || x >= width) continue;
+        for (let y = H - 4; y < H; y++) { const b = spr(`t_${th.ground}Center`, x, y, 1, 1); b.tint = 0x6f6a66; liquidL.addChild(b); }   // dunkle Grubenwand
+        const top = spr(`i_${th.liquid}Top_high`, x, H - 1.5, 1, 1.02); liquidL.addChild(top, spr(`i_${th.liquid}`, x, H - 0.5, 1, 1.5)); liq.push(top);
+      }
+      // Bäume, Büsche, Pilze auf freiem Boden
+      for (let x = 1; x < width - 1; x++) {
+        const y = groundY(x); if (y >= H || map[y][x] !== '#' || r() > 0.22) continue;
+        let free = true; for (let k = 1; k <= 3; k++) if (tile(x, y - k) !== ' ' || tile(x - 1, y - k) !== ' ' || tile(x + 1, y - k) !== ' ') free = false;
+        if (!isG(x - 1, y) || !isG(x + 1, y) || groundY(x - 1) !== y || groundY(x + 1) !== y) continue;
+        const name = th.deco[Math.floor(r() * th.deco.length)];
+        const big = name.startsWith('e_') && !name.includes('bush');
+        if (big && !free) continue;
+        const hgt = big ? 2.2 + r() * 0.9 : name.includes('bush') ? 0.8 : 0.85;
+        const s = spr(name, x + 0.5, y + 0.12, null, null, 0.5, 1);
+        s.scale.set(hgt / s.texture.height); if (r() < 0.5) s.scale.x *= -1;
+        if (big) s.alpha = 0.97;
+        chunk(x, decoL).addChild(s);
+      }
+      // Wolken (ziehen langsam, Parallaxe)
+      const clouds = [];
+      for (let k = 0; k < 7; k++) {
+        const c = spr(['c_cloud1', 'c_cloud2', 'c_cloud3', 'c_cloud5', 'c_cloud7'][k % 5], 0, 0, null, null, 0.5, 0.5);
+        c.alpha = 0.92; cloudL.addChild(c); clouds.push({ s: c, x: r() * 40, y: 0.6 + r() * 2.6, sc: 0.7 + r() * 0.6, v: 0.002 + r() * 0.004 });
       }
       // Flöße
-      movers.forEach((m) => {
-        const px = (m.x - cam) * T, py = m.y * T;
-        g.fillStyle = '#9c6b3f'; g.beginPath(); g.roundRect(px, py, m.w * T, T * 0.45, T * 0.12); g.fill();
-        g.strokeStyle = '#6b4424'; g.lineWidth = 2; for (let k = 1; k < m.w; k++) { g.beginPath(); g.moveTo(px + k * T, py + 2); g.lineTo(px + k * T, py + T * 0.43); g.stroke(); }
+      const raftSpr = movers.map((m) => {
+        const c = new PIXI.Container();
+        for (let k = 0; k < m.w; k++) c.addChild(spr(`t_${th.ground}Half_${k === 0 ? 'left' : k === m.w - 1 ? 'right' : 'mid'}`, k, 0, 1, 1));
+        itemL.addChild(c); return c;
       });
-      // Checkpoint & Ziel
-      if (LV.cp) drawSprite(cpOn ? '🚩' : '🏳️', LV.cp.x + 0.5, LV.cp.y - 0.55, 1);
-      drawSprite('⛺', LV.goal.x + 0.5, LV.goal.y - 0.6, 1.5);
-      drawSprite('🏁', LV.goal.x + 1.7, LV.goal.y - 1.6, 1.1);
+      // Checkpoint, Zelt, T-Rex-Freund
+      const flag = LV.cp ? spr('i_flagRed1', LV.cp.x + 0.5, LV.cp.y + 0.05, null, null, 0.3, 1) : null;
+      if (flag) { flag.scale.set(1.15 / flag.texture.height); itemL.addChild(flag); }
+      const tent = spr('x_tent', LV.goal.x + 0.9, LV.goal.y + 0.08, null, null, 0.5, 1); tent.scale.set(2.5 / tent.texture.width); itemL.addChild(tent);
       // Knochen
-      for (const m of meat) if (!m.taken) drawSprite('🦴', m.x + 0.5, m.y + 0.5 + Math.sin((frame + m.x * 9) / 14) * 0.06, 0.8);
-      for (const it of items) if (!it.taken) drawSprite('⛑️', it.x + 0.4, it.y + 0.4 + Math.sin(it.t / 10) * 0.06, 0.85);
+      const boneSpr = meat.map((m) => { const s = spr('x_bone', m.x + 0.5, m.y + 0.5, null, null, 0.5, 0.5); s.scale.set(0.8 / s.texture.width); itemL.addChild(s); return s; });
+      const itemSpr = new Map();
       // Gegner
-      for (const e of ents) {
-        if (!e.alive && e.squash <= 0) continue;
-        if (Math.abs(e.x - cam) > cw / T + 3 && e.x < cam - 3) continue;
-        const def = EN[e.type];
-        const ph = def.fly ? Math.floor(frame / 7) % 3 : e.alive && e.ground !== false ? Math.floor(frame / 9) % 2 : 0;
-        drawSprite(`@${e.type}:${ph}`, e.x + e.w / 2, e.y + e.h / 2 - 0.08 + (e.alive ? 0 : 0.3), 1.05, def.fly ? false : e.dir < 0, e.alive ? 1 : 0.35);
-      }
+      const enemySpr = LV.ents.map((e) => {
+        const d = EN[e.type]; const s = spr(d.tex, 0, 0, null, null, 0.5, d.fly ? 0.5 : 1);
+        s.base = d.fly ? d.w / s.texture.width : d.h / s.texture.height; s.scale.set(s.base);
+        if (d.tint) s.tint = d.tint;
+        enemyL.addChild(s); return s;
+      });
       // Bruno
-      if (!(inv > 0 && state === 'play' && Math.floor(frame / 4) % 2)) {
-        const run = P.ground && Math.abs(P.vx) > 0.02 ? Math.abs(Math.sin(frame / 4)) * 0.08 : 0;
-        if (shield) { g.fillStyle = 'rgba(255,240,160,.45)'; g.beginPath(); g.arc((P.x + P.w / 2 - cam) * T, (P.y + P.h / 2) * T, T * 0.85, 0, 7); g.fill(); }
-        const pose = !P.ground ? 'air' : Math.abs(P.vx) > 0.02 ? Math.floor(frame / 6) % 4 : 'idle';
-        drawSprite(`@explorer:${pose}`, P.x + P.w / 2, P.y + P.h / 2 - 0.12 - run * 0.5, 1.2, P.face < 0);
+      const PH = 1.55;                                        // Höhe der Figur in Kacheln
+      const pl = spr('p_idle', 0, 0, null, null, 0.5, 1); const pBase = PH / pl.texture.height;
+      const glow = new PIXI.Graphics(); glow.beginFill(0xfff2a0, 0.45).drawCircle(0, 0, 0.85).endFill();
+      const hat = spr('x_helmet', 0, 0, null, null, 0.5, 0.78); hat.scale.set(0.62 / hat.texture.width);
+      playerL.addChild(glow, pl, hat);
+
+      // ---- Partikel ----
+      const parts = [];
+      const part = (name, x, y, o) => {
+        const s = spr(name, x, y, null, null, 0.5, 0.5); const size = o.size || 0.4; s.scale.set(size / s.texture.width);
+        if (o.tint != null) s.tint = o.tint; s.alpha = o.alpha ?? 1; fxL.addChild(s);
+        parts.push({ s, vx: o.vx || 0, vy: o.vy || 0, g: o.g ?? 0, life: o.life || 30, max: o.life || 30, spin: o.spin || 0, grow: o.grow || 0, a0: s.alpha, base: size / s.texture.width });
+      };
+      const rand = (a, b) => a + Math.random() * (b - a);
+      let shakeT = 0;
+      const F = {
+        dust(x, y, n) { for (let k = 0; k < n; k++) part('f_smoke_04', x + rand(-0.3, 0.3), y - 0.05, { size: rand(0.3, 0.5), vx: rand(-0.03, 0.03), vy: rand(-0.02, -0.005), life: 26, alpha: 0.55, grow: 0.02, tint: th.ground === 'sand' ? 0xf3e2b8 : 0xffffff }); },
+        stars(x, y, n) { for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; part('f_star_06', x, y, { size: 0.45, vx: Math.cos(a) * 0.07, vy: Math.sin(a) * 0.07 - 0.03, g: 0.004, life: 32, spin: 0.2 }); } },
+        sparkle(x, y) { for (let k = 0; k < 6; k++) part('f_spark_04', x + rand(-0.3, 0.3), y + rand(-0.3, 0.3), { size: rand(0.25, 0.45), vy: -0.015, life: 22, spin: 0.1, tint: 0xfff3a0 }); },
+        confetti(x, y, n) { const cols = [0xff6b6b, 0xffd93d, 0x6bcB77, 0x4d96ff, 0xc77dff]; for (let k = 0; k < n; k++) part('f_circle_05', x + rand(-0.5, 0.5), y, { size: rand(0.18, 0.3), vx: rand(-0.08, 0.08), vy: rand(-0.16, -0.05), g: 0.006, life: 70, tint: cols[k % cols.length] }); },
+        bonePop(x, y) { part('x_bone', x, y, { size: 0.7, vy: -0.05, g: 0.002, life: 34 }); },
+        text(t, x, y) {
+          const s = new PIXI.Text(t, { fontFamily: 'sans-serif', fontWeight: '900', fontSize: 48, fill: 0x2ec4b6, stroke: 0xffffff, strokeThickness: 8 });
+          s.anchor.set(0.5); s.position.set(x, y); s.scale.set(0.6 / 48); fxL.addChild(s);
+          parts.push({ s, vx: 0, vy: -0.02, g: 0, life: 60, max: 60, spin: 0, grow: 0, a0: 1, base: 0.6 / 48 });
+        },
+        shake(n) { shakeT = Math.max(shakeT, n); },
+        bumpBlock(x, y) { const s = blockSpr[x + ',' + y]; if (s) s.bump = 10; },
+        usedBlock(x, y) { const s = blockSpr[x + ',' + y]; if (s) s.texture = tx.i_boxItem_disabled; },
+        newItem(it) { const s = spr('x_helmet', 0, 0, null, null, 0.5, 0.5); s.scale.set(0.85 / s.texture.width); itemL.addChild(s); itemSpr.set(it, s); },
+        helmetLost() { part('x_helmet', P.x + P.w / 2, P.y - 0.2, { size: 0.6, vx: -0.05 * P.face, vy: -0.12, g: 0.01, life: 50, spin: 0.15 }); },
+        respawn() { F.sparkle(P.x + P.w / 2, P.y + 0.3); },
+      };
+
+      function fit() {
+        const main = stage.querySelector('.arcade-main');
+        const w = Math.max(100, main.clientWidth), h = Math.max(100, main.clientHeight);
+        cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        renderer.resize(w, h);
+        T = Math.max(8, Math.floor(h / Math.min(H, VIEW_ROWS))); viewW = w / T; viewH = h / T;
+        camY = Math.max(0, Math.min(H - viewH, camY)); world.scale.set(T);
+        bg.width = w; bg.height = h; const bs = h / 768; bg.tileScale.set(bs);
       }
-      // Anzeigen
-      g.textAlign = 'center'; g.font = `900 ${Math.round(T * 0.55)}px sans-serif`;
-      for (const p of pops) {
-        g.globalAlpha = 1 - p.t / 50;
-        if (p.e === '1UP') { g.fillStyle = '#2ec4b6'; g.fillText('1UP', (p.x - cam) * T, (p.y - p.t / 40) * T); }
-        else drawSprite(p.e, p.x, p.y - p.t / 35, 0.7);
-        g.globalAlpha = 1;
+      function draw() {
+        const w = renderer.screen.width;
+        // Kamera und Parallaxe
+        const cx = Math.round(cam * T);
+        world.x = -cx; world.y = -Math.round(camY * T);
+        bg.tilePosition.x = -cam * T * 0.12;
+        let sx = 0, sy = 0;
+        if (shakeT > 0) { shakeT--; sx = (Math.random() - 0.5) * T * 0.25; sy = (Math.random() - 0.5) * T * 0.2; }
+        root.position.set(sx, sy);
+        const span = viewW * 0.3 + 14;
+        clouds.forEach((c) => {
+          c.x += c.v; const px = ((c.x - cam * 0.25) % span + span) % span - 4;
+          c.s.position.set(px * T, c.y * T + world.y * 0.3); c.s.scale.set(c.sc * T / 160 * 2.2);
+        });
+        // Sichtbare Abschnitte
+        const k0 = Math.floor((cam - 4) / CH), k1 = Math.floor((cam + viewW + 4) / CH);
+        chunks.forEach((c) => { c.visible = c.k >= k0 && c.k <= k1; });
+        // Wasser/Lava wogt
+        const hi = Math.floor(frame / 24) % 2 === 0;
+        liq.forEach((s, k) => { if (s.x < cam - 2 || s.x > cam + viewW + 2) { s.visible = false; return; } s.visible = true; s.texture = tx[`i_${th.liquid}Top_${(hi ^ (k % 2)) ? 'high' : 'low'}`]; });
+        // angestoßene Kisten hüpfen
+        for (const key in blockSpr) { const s = blockSpr[key]; if (s.bump) { s.bump--; s.y = Number(key.split(',')[1]) - Math.sin((s.bump / 10) * Math.PI) * 0.25; } }
+        raftSpr.forEach((c, k) => c.position.set(movers[k].x, movers[k].y));
+        if (flag) { const cpTex = cpOn ? 'i_flagGreen' : 'i_flagRed'; flag.texture = tx[cpTex + (Math.floor(frame / 14) % 2 + 1)]; }
+        // Knochen und Helme
+        meat.forEach((m, k) => { const s = boneSpr[k]; s.visible = !m.taken && m.x > cam - 2 && m.x < cam + viewW + 2; if (s.visible) { s.y = m.y + 0.5 + Math.sin((frame + m.x * 9) / 14) * 0.06; s.rotation = Math.sin((frame + m.x * 5) / 25) * 0.15; } });
+        items.forEach((it) => { const s = itemSpr.get(it); if (!s) return; s.visible = !it.taken; s.position.set(it.x + 0.4, it.y + 0.4 + Math.sin(it.t / 10) * 0.06); });
+        // Gegner
+        ents.forEach((e) => {
+          const s = enemySpr[e.k]; const d = EN[e.type];
+          s.visible = (e.alive || e.squash > 0) && e.x > cam - 3 && e.x < cam + viewW + 3;
+          if (!s.visible) return;
+          const face = e.dir < 0 ? -1 : 1;
+          if (d.fly) {
+            const flap = Math.sin(frame / 4 + e.k);
+            s.position.set(e.x + e.w / 2, e.y + e.h / 2); s.scale.set(s.base * face, s.base * (1 + flap * 0.06)); s.rotation = Math.sin(frame / 20 + e.k) * 0.08;
+          } else if (e.alive) {
+            const ph = frame / 6 + e.k;
+            s.position.set(e.x + e.w / 2, e.y + e.h + 0.05 - Math.abs(Math.sin(ph)) * 0.07);
+            s.scale.set(s.base * face * (1 + Math.cos(ph * 2) * 0.02), s.base * (1 - Math.cos(ph * 2) * 0.03));
+            s.rotation = Math.sin(ph) * 0.05;
+          }
+          if (!e.alive) { s.scale.y = s.base * 0.35; s.rotation = 0; s.alpha = Math.min(1, e.squash / 20); s.y = e.y + e.h + 0.05; } else s.alpha = 1;
+        });
+        // Bruno
+        let tex = 'p_idle';
+        if (state === 'dying') tex = 'p_hurt';
+        else if (state === 'goal') tex = Math.floor(frame / 12) % 2 ? 'p_cheer0' : 'p_cheer1';
+        else if (!P.ground) tex = P.vy < 0 ? 'p_jump' : 'p_fall';
+        else if (Math.abs(P.vx) > 0.015) tex = 'p_walk' + (Math.floor(P.dist * 3.2) % 8);
+        pl.texture = tx[tex];
+        const bx = P.x + P.w / 2, by = P.y + P.h + 0.02;
+        pl.position.set(bx, by); pl.scale.set(pBase * P.face, pBase);
+        pl.rotation = state === 'dying' ? Math.min(1, stateT / 30) * P.face * -0.6 : 0;
+        pl.alpha = inv > 0 && state === 'play' && Math.floor(frame / 4) % 2 ? 0.35 : 1;
+        hat.visible = shield && state === 'play'; hat.position.set(bx + P.face * 0.03, by - PH * 0.77); hat.scale.x = Math.abs(hat.scale.x) * P.face;
+        glow.visible = shield && state === 'play'; glow.position.set(bx, by - 0.6); glow.alpha = 0.6 + Math.sin(frame / 8) * 0.2;
+        // Partikel
+        for (let k = parts.length - 1; k >= 0; k--) {
+          const p = parts[k]; p.life--;
+          if (p.life <= 0) { p.s.destroy(); parts.splice(k, 1); continue; }
+          p.vy += p.g; p.s.x += p.vx; p.s.y += p.vy; p.s.rotation += p.spin;
+          if (p.grow) p.s.scale.set(p.s.scale.x + p.grow * p.base * 4);
+          p.s.alpha = p.a0 * Math.min(1, p.life / (p.max * 0.5));
+        }
+        renderer.render(root);
       }
+      return {
+        fx: F, fit, draw,
+        destroy() { parts.length = 0; root.destroy({ children: true }); renderer.destroy(false); },
+      };
     }
 
-    function fit() {
-      const main = stage.querySelector('.arcade-main');
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      cv.style.width = main.clientWidth + 'px'; cv.style.height = main.clientHeight + 'px';
-      cv.width = Math.max(100, Math.floor(main.clientWidth * dpr)); cv.height = Math.max(100, Math.floor(main.clientHeight * dpr));
-      T = cv.height / H; sprites.clear();
-    }
     function loop(now) {
       if (dead) return;
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
+      if (!R) return;
       if (!document.hidden && $('#game-win').hidden) { acc += dt; while (acc >= STEP) { step(); acc -= STEP; } }
-      draw();
+      R.draw();
     }
 
     /* ---------- Steuerung ---------- */
@@ -591,29 +614,40 @@
     });
     over.querySelector('[data-b="again"]').addEventListener('click', () => api.restart());
 
-    const ro = new ResizeObserver(fit); ro.observe(stage);
-    fit(); spawnAt(); hud();
+    const ro = new ResizeObserver(() => { if (R) R.fit(); });
+    ro.observe(stage);
+    spawnAt(); hud();
     raf = requestAnimationFrame(loop);
+    loadAssets().then((A) => {
+      if (dead) return;
+      try { R = makeRenderer(A); } catch (e) { console.error(e); throw e; }
+      R.fit(); loadEl.hidden = true; last = 0; acc = 0;
+    }).catch(() => {
+      if (dead) return;
+      loadEl.innerHTML = '<div><p>Die Bilder für Bruno konnten nicht geladen werden. Ist das Internet an?</p><button class="btn big primary">↻ Nochmal versuchen</button></div>';
+      loadEl.querySelector('button').onclick = () => api.restart();
+    });
     const intro = `${th.name}, Level ${LV.d + 1}. Lauf mit Bruno zum Forscherzelt! Sammle die Dino-Knochen und spring auf die Dinos.` + (th.enemies.includes('stego') ? ' Aber Vorsicht: Auf den lila Stachel-Dino darfst du nicht springen!' : '');
-    const how = li === 0 ? ' Mit den Pfeilen links und rechts läuft Bruno. Mit dem großen Knopf rechts springt er. Die Fragezeichen-Kisten kannst du von unten anstoßen, da steckt manchmal ein Schutzhelm drin. Die Fahne ist ein Checkpoint: Wenn du hinfällst, geht es dort weiter.' : '';
+    const how = li === 0 ? ' Mit den Pfeilen links und rechts läuft Bruno. Mit dem großen Knopf rechts springt er. Die Kisten mit dem Ausrufezeichen kannst du von unten anstoßen, da steckt etwas drin. Die Fahne ist ein Checkpoint: Wenn du hinfällst, geht es dort weiter.' : '';
     api.say(intro + how);
-    api.setHint('⭐ Zelt erreicht · ⭐ fast alle 🦴 · ⭐ kein Leben verloren');
+    api.setHint('⭐ Zelt erreicht · ⭐ fast alle Knochen · ⭐ kein Leben verloren');
 
     return {
-      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true); },
+      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true); if (R) { try { R.destroy(); } catch { /* egal */ } R = null; } },
       repeat() { api.say(intro); },
-      _state: () => ({ P, lives, got, meatTotal, state, cam, width }),
+      _state: () => ({ P, lives, got, meatTotal, state, cam, width, ready: !!R }),
       _die: () => die(),
+      _input: input,
     };
   }
 
   GameKit.register({
-    id: 'bruno', title: 'Bruno der Forscher', emoji: '🧭', color: '#2ec4b6', learning: false,
+    id: 'bruno', title: 'Bruno der Forscher', emoji: '🧭', color: '#2ec4b6', learning: false, music: 'bruno',
     short: 'Durchs Dino-Land springen – mit 3 Leben wie früher',
     about: 'Bruno erforscht das Dino-Land. Lauf und spring durch vier Welten, du hast drei Leben. Sammle Dino-Knochen für Extraleben!',
     worlds: THEMES.map((t, k) => ({ name: t.name, emoji: t.emoji, levels: LEVELS_PER_WORLD,
       desc: ['Erste Sprünge über Löcher und gemütliche Mini-Brontos.', 'Flinke Raptoren und Flugsaurier im Farnwald.', 'Wackelige Flöße übers Meer und Drei-Horn-Dinos.', 'Lava, Stacheln und der Stachel-Dino – nur für Profis!'][k] })),
     play,
-    _gen: genLevel, _art: ART,
+    _gen: genLevel, _load: loadAssets,
   });
 })();

@@ -172,6 +172,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - Der Fortschritt (Sterne je Level) wird im Konto gespeichert (Collection `progress`) und zwischen den Geräten abgeglichen.
 - **Auswertung** im Elternbereich: Minuten pro Tag (YouTube/Spiele) der letzten 7 Tage und je Spiel ein Vergleich mit der Vorwoche (geschaffte Level, Trefferquote, bei Eulen-Wache Reaktionszeit und vorschnelles Tippen, bei Merk-Zug die Merkspanne). Beobachtungen, keine Diagnose.
 - Die Live-Ansicht zeigt, welches Spiel und Level gerade läuft. Spiele erscheinen auch im Verlauf.
+- **Grafik und Ton:** Bruno läuft mit PixiJS (WebGL, sonst Canvas) und Kenney-Grafiken, die Dinos stammen aus einem freien Dino-Set. Die Klotzkiste nutzt Kenney-Puzzle-Kacheln mit Edelsteinen und Funkel-Effekten. Alle Spiele haben echte Geräusche; Bruno, Klotzkiste und Ruhe-Ecke haben Hintergrundmusik, die beim Vorlesen leiser wird. Musik lässt sich im Elternbereich (🎮 Spiele) abschalten, alle Töne über den 🔊-Knopf. Quellen und Lizenzen: `assets/CREDITS.md`.
 - Steuerung: Touch auf Tablets und Handys, Pfeiltasten und OK auf der Fire-TV-Fernbedienung, Tastatur im Browser.
 
 ## Android-App (Tablet, Fire-Tablet, Fire TV)
@@ -226,6 +227,7 @@ dann liefert der Server sie mit aus. Updates lassen sich nur mit
 - `js/parent.js`: Elternbereich, Anmeldung, App-Start
 - `js/native.js`: Brücke zur Android-App, Fernbedienung (TV)
 - `js/live.js`: Live-Ansicht, Verlauf, Kamera und Sprechen (WebRTC)
+- `assets/`: Spielgrafiken, Geräusche, Musik (Quellen in `assets/CREDITS.md`); `vendor/pixi-legacy.min.js`: PixiJS für Bruno
 - `games.css`, `js/games/`: Spiele (kit.js = Grundgerüst mit Levelauswahl, Sprachausgabe, Tönen, Fortschritt; je eine Datei pro Spiel)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
 - `downloads/kinderkino-1.2.apk`: fertige App zum Herunterladen

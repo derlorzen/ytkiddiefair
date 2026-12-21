@@ -95,6 +95,7 @@ const DEFAULTS = {
   gamesOff: [],         // einzelne Spiele ausgeblendet
   learnGamesFree: false, // Lernspiele zählen nicht zur Bildschirmzeit
   gameSpeech: true,     // Sprachausgabe in Spielen
+  gameMusic: true,      // leise Hintergrundmusik in Bruno, Klotzkiste und Ruhe-Ecke
 };
 
 let settings = Object.assign({}, DEFAULTS, store.get('kk.settings', {}));

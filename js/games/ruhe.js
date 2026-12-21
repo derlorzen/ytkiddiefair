@@ -13,6 +13,7 @@ const Calm = {
       <div class="calm-sky"><div class="calm-balloon"><span>🎈</span></div><p class="calm-word"></p></div>
       <button class="btn big primary calm-done" hidden>✓ Fertig</button>`;
     document.body.appendChild(el);
+    Music.play('ruhe');
     const ball = el.querySelector('.calm-balloon'), word = el.querySelector('.calm-word');
     el.querySelector('.calm-x').onclick = () => this.close();
     el.querySelector('.calm-done').onclick = () => this.close();
@@ -33,7 +34,7 @@ const Calm = {
   },
   close(silent) {
     this.timers.forEach(clearTimeout); this.timers = [];
-    if (this.el) { this.el.remove(); this.el = null; Speech.stop(); }
+    if (this.el) { this.el.remove(); this.el = null; Speech.stop(); Music.stop(); }
     const fn = this.onDone; this.onDone = null;
     if (!silent && fn) fn();
   },
