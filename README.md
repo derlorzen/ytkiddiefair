@@ -54,7 +54,7 @@ App findet den Server automatisch. Die Daten liegen im Volume `pb_data`. Umgebun
 
 | Variable | Bedeutung |
 |---|---|
-| `KK_MAX_USERS` | Höchstzahl an Elternkonten (Standard 1, die Familie teilt sich einen Login). `0` = unbegrenzt |
+| `KK_MAX_USERS` | Höchstzahl an Elternkonten (Standard 1; weitere Eltern kommen per Einladungscode dazu und zählen nicht mit). `0` = unbegrenzt |
 | `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD` | legt beim Start den Admin-Zugang für die Verwaltung unter `/_/` an |
 | `YT_API_KEY` | zentraler YouTube-Data-API-Schlüssel für alle Geräte (siehe unten) |
 
@@ -72,6 +72,9 @@ in `config.js` eintragen oder beim Anmelden in der App angeben.
 
 ### Empfehlungen
 
+- **Zweiter Elternteil:** Elternbereich → ⚙️ Gerät & Konto → „Einladungscode erstellen“ (24 h gültig, einmal nutzbar).
+  Auf dem anderen Handy: Anmeldeseite → „Ich habe einen Einladungscode“. Jeder hat eigene E-Mail und Passwort,
+  beide sehen dieselbe Familie; bei Freigaben steht, wer bestätigt hat. Das Hauptkonto kann Eltern wieder entfernen.
 - **Registrierung:** Mit `KK_MAX_USERS=1` ist sie nach dem ersten Elternkonto automatisch geschlossen
   (`server/pb_hooks/signup_limit.pb.js`). Weitere Konten kann der Admin unter `/_/` anlegen.
 - **E-Mail-Versand** (für „Passwort vergessen“) unter *Settings → Mail settings* einrichten.

@@ -92,7 +92,7 @@ const Live = {
         catch (e) { if (e.status !== 404) throw e; this.recId = null; }
       }
       let r;
-      try { r = await col.create({ owner: Sync.userId, device: device.id, name: guessDeviceName(), ...body }); }
+      try { r = await col.create({ owner: Sync.ownerId, device: device.id, name: guessDeviceName(), ...body }); }
       catch (e) {
         r = await col.getFirstListItem(pb.filter('device = {:d}', { d: device.id }));
         r = await col.update(r.id, body);
@@ -150,7 +150,7 @@ const Live = {
           catch (err) { if (err.status === 404) e.rid = null; else throw err; }
         }
         if (!e.rid) {
-          const r = await col.create({ owner: Sync.userId, day: e.day, device: e.device, video: e.video, started: e.started, ...body });
+          const r = await col.create({ owner: Sync.ownerId, day: e.day, device: e.device, video: e.video, started: e.started, ...body });
           e.rid = r.id;
         }
         e.dirty = false;
@@ -311,7 +311,7 @@ const Call = {
   },
 
   signal(to, kind, data, callId = this.id) {
-    return Sync.pb.collection('signals').create({ owner: Sync.userId, to, from: device.id, call: callId, kind, data: data || {} });
+    return Sync.pb.collection('signals').create({ owner: Sync.ownerId, to, from: device.id, call: callId, kind, data: data || {} });
   },
 
   newPc(ice) {

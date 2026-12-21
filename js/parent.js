@@ -48,7 +48,7 @@ function renderParent() {
 
   const todayDone = todaysCompletions().filter((c) => c.status !== 'pending');
   const log = todayDone.length
-    ? todayDone.map((c) => `${fmtTime(c.created)} – ${esc(c.emoji)} ${esc(c.title)} ${c.status === 'approved' ? `(+${c.minutes} Min)` : '(abgelehnt)'}`).join('<br>')
+    ? todayDone.map((c) => `${fmtTime(c.created)} – ${esc(c.emoji)} ${esc(c.title)} ${c.status === 'approved' ? `(+${c.minutes} Min)` : '(abgelehnt)'}${c.by ? ` · ${c.status === 'approved' ? '✔' : '✕'} ${esc(c.by)}` : ''}`).join('<br>')
     : 'Heute noch keine Aufgaben erledigt.';
   const devices = 1 + othersToday().length;
 
@@ -190,6 +190,8 @@ function renderParent() {
     ${accountSummaryHtml()}
   </section>
 
+  ${Sync.loggedIn ? '<section class="panel" id="family-panel"><h2>👨‍👩‍👦 Eltern in dieser Familie</h2><p class="hint">Lade …</p></section>' : ''}
+
   <section class="panel">
     <h2>🔑 PIN</h2>
     <p class="hint">Die PIN schützt den Elternbereich auf den Geräten deines Kindes.</p>
@@ -222,6 +224,7 @@ function renderParent() {
     </details>
   </section>`}`)}`;
   renderToday();
+  renderFamily();
   renderNativePanel();
   Live.renderPanel();
   Live.renderHistory();
@@ -259,6 +262,35 @@ function renderToday() {
     bonus: s.bonusFor === 'games' ? 0 : bonusMinToday(), extra: extraMinToday(), attr: 'extra', note: inAllowedWindow() ? '' : '🌙 Gerade keine erlaubte Uhrzeit' })
     + card({ icon: '🎮', label: 'Spiele', verb: 'gespielt', used: gameUsedSecToday(), rem: gameRemainingSec(), total: gameTotalMinutes(), base: gameBaseMinutes(),
       bonus: s.bonusFor === 'video' ? 0 : bonusMinToday(), extra: gameExtraMinToday(), attr: 'gextra', note: s.gamesEnabled === false ? 'Spiele-Bereich ist ausgeblendet' : '' });
+}
+
+/** Konto-Reiter: Eltern der Familie, Einladungscode, eigener Name. */
+let familyInvite = null;
+async function renderFamily() {
+  const el = $('#family-panel'); if (!el) return;
+  let f;
+  try { f = await Sync.family(); } catch { if ($('#family-panel')) el.innerHTML = '<h2>👨‍👩‍👦 Eltern in dieser Familie</h2><p class="hint">Keine Verbindung zum Server.</p>'; return; }
+  if (!$('#family-panel')) return;
+  const inv = familyInvite = f.invite; // nur der Server weiß, ob der Code schon benutzt wurde
+  const isMain = !Sync.isMember;
+  const until = (iso) => { try { return new Date(String(iso).replace(' ', 'T')).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  el.innerHTML = `<h2>👨‍👩‍👦 Eltern in dieser Familie</h2>
+    <div class="fam-list">${f.members.map((m) => `<div class="fam-row" data-mid="${esc(m.id)}">
+      <span class="fam-av">${m.main ? '👑' : '👤'}</span>
+      <span class="fam-info"><b>${esc(m.name || m.email.split('@')[0])}${m.id === f.me ? ' (du)' : ''}</b><small>${esc(m.email)}${m.main ? ' · Hauptkonto' : ''}</small></span>
+      ${!m.main && (isMain || m.id === f.me) ? `<button class="btn ghost-danger small" data-act="fam-remove">${m.id === f.me ? 'Austreten' : 'Entfernen'}</button>` : ''}
+    </div>`).join('')}</div>
+    <div class="row"><label>Dein Name (steht bei Freigaben)</label>
+      <input class="field" style="width:auto;flex:1 1 160px" id="fam-name" maxlength="40" value="${esc(Sync.pb.authStore.record?.name || '')}" placeholder="z. B. Mama oder Papa">
+      <button class="btn" data-act="fam-name">Speichern</button></div>
+    ${isMain ? `<h3 class="sub">Weiteren Elternteil einladen</h3>
+    ${inv ? `<div class="invite-box"><small>Einladungscode</small><b class="invite-code">${esc(inv.code)}</b><small>gültig bis ${until(inv.expires)} · nur einmal nutzbar</small></div>
+      <p class="hint">So geht's: Auf dem anderen Handy ${esc(location.host)} öffnen → Elternbereich → „Konto“ → „Ich habe einen Einladungscode“.
+        Dort E-Mail, Passwort und diesen Code eingeben – fertig. Jeder hat sein eigenes Passwort.</p>
+      <div class="row">${navigator.share ? '<button class="btn primary" data-act="fam-share">📤 Code teilen</button>' : ''}<button class="btn" data-act="fam-invite">Neuen Code erstellen</button></div>`
+    : `<p class="hint">Dein Partner bekommt einen eigenen Zugang mit eigenem Passwort und sieht dieselben Kanäle, Zeiten und Anfragen.</p>
+      <div class="row"><button class="btn primary" data-act="fam-invite">✉️ Einladungscode erstellen</button>
+        ${f.members.length === 1 ? '<button class="btn ghost" data-act="fam-join">Ich habe selbst einen Code</button>' : ''}</div>`}` : ''}`;
 }
 
 /** Kindergerät: Sind Kamera und Mikrofon schon freigegeben? */
@@ -512,6 +544,27 @@ parentBody.addEventListener('click', async (e) => {
   if (b.dataset.hday) { Live.historyDay = b.dataset.hday; return Live.renderHistory(); }
   const act = b.dataset.act;
   if (act === 'adopt') return adoptSuggestion(b);
+  if (act === 'fam-invite') {
+    b.disabled = true;
+    try { await Sync.invite(); } catch (err) { toast(err?.response?.message || 'Keine Verbindung zum Server'); }
+    return renderFamily();
+  }
+  if (act === 'fam-share') {
+    if (!familyInvite) familyInvite = { code: $('.invite-code')?.textContent || '' };
+    try { await navigator.share({ title: 'Kinderkino', text: `Einladung zu Kinderkino: Öffne ${location.origin}, gehe in den Elternbereich → Konto → „Ich habe einen Einladungscode“ und gib ${familyInvite.code} ein.` }); } catch { /* abgebrochen */ }
+    return;
+  }
+  if (act === 'fam-join') { accountMode = 'join'; return show('account'); }
+  if (act === 'fam-name') {
+    try { await Sync.setName($('#fam-name').value.trim()); toast('Name gespeichert ✔'); } catch { toast('Keine Verbindung zum Server'); }
+    return renderFamily();
+  }
+  if (act === 'fam-remove') {
+    const id = b.closest('[data-mid]').dataset.mid; const self = id === Sync.userId;
+    if (!confirm(self ? 'Aus dieser Familie austreten? Du siehst dann die Kanäle und Anfragen nicht mehr.' : 'Diesen Elternteil entfernen? Er verliert sofort den Zugriff.')) return;
+    try { await Sync.removeMember(id); toast(self ? 'Ausgetreten' : 'Entfernt'); } catch (err) { toast(err?.response?.message || 'Keine Verbindung zum Server'); }
+    return renderParent();
+  }
   if (act === 'call-watch' || act === 'call-talk') return Call.start(b.closest('[data-dev]').dataset.dev, act === 'call-talk');
   if (act === 'call-open') { $('#call-modal').hidden = false; return; }
   if (act === 'rename-dev') {
@@ -676,6 +729,23 @@ function renderAccount() {
   $('#account-back').dataset.go = prevScreen && prevScreen !== 'account' ? prevScreen : (settings.pinHash ? 'home' : 'setup');
   const body = $('#account-body');
 
+  if (accountMode === 'join' && Sync.configured) {
+    const li = Sync.loggedIn;
+    body.innerHTML = `<div class="big-emoji">✉️</div><h1>Mit Einladungscode beitreten</h1>
+      <p class="hint">Den Code bekommst du vom anderen Elternteil (Elternbereich → Konto → „Einladungscode erstellen“).
+        ${li ? `Dein Konto <b>${esc(Sync.email)}</b> wird mit dieser Familie verbunden.` : 'Du bekommst ein eigenes Konto mit eigenem Passwort.'}</p>
+      <form id="acc-form" class="acc-form" autocomplete="on">
+        <input class="field invite-input" id="acc-code" placeholder="Code, z. B. K7M2QX" maxlength="8" autocapitalize="characters" autocomplete="off" required>
+        <input class="field" id="acc-name" placeholder="Dein Name, z. B. Mama" maxlength="40" autocomplete="given-name">
+        ${li ? '' : `<input class="field" id="acc-email" type="email" placeholder="Deine E-Mail" autocomplete="email" required>
+        <input class="field" id="acc-pass" type="password" placeholder="Neues Passwort (mind. 8 Zeichen)" minlength="8" autocomplete="new-password" required>`}
+        <button class="btn primary big" type="submit">Beitreten</button>
+      </form>
+      <p class="acc-msg" id="acc-msg"></p>
+      <p><button class="link" data-acc="${li ? 'back-parent' : 'login'}">Zurück</button></p>`;
+    return;
+  }
+
   if (Sync.loggedIn) {
     body.innerHTML = `<div class="big-emoji">✅</div><h1>Angemeldet</h1><p>${esc(Sync.email)}</p>
       <h2>Wer nutzt dieses Gerät?</h2>
@@ -705,7 +775,9 @@ function renderAccount() {
     </form>
     <p class="acc-msg" id="acc-msg"></p>
     <p>${reg ? 'Schon ein Konto? <button class="link" data-acc="login">Anmelden</button>'
-      : 'Noch kein Konto? <button class="link" data-acc="register">Konto erstellen</button> · <button class="link" data-acc="forgot">Passwort vergessen</button>'}</p>`;
+      : 'Noch kein Konto? <button class="link" data-acc="register">Konto erstellen</button> · <button class="link" data-acc="forgot">Passwort vergessen</button>'}</p>
+    <div class="join-hint"><button class="btn" data-acc="join">✉️ Ich habe einen Einladungscode</button>
+      <small class="hint">Für den zweiten Elternteil: eigener Zugang zur selben Familie.</small></div>`;
 }
 
 $('#account-body').addEventListener('click', async (e) => {
@@ -720,7 +792,8 @@ $('#account-body').addEventListener('click', async (e) => {
   }
   const b = e.target.closest('[data-acc]'); if (!b) return;
   const a = b.dataset.acc;
-  if (a === 'login' || a === 'register' || a === 'server') { accountMode = a; return renderAccount(); }
+  if (a === 'login' || a === 'register' || a === 'server' || a === 'join') { accountMode = a; return renderAccount(); }
+  if (a === 'back-parent') { accountMode = 'login'; return show('parent'); }
   if (a === 'save-server') {
     b.disabled = true;
     try { await Sync.setServer($('#acc-server').value); accountMode = 'login'; renderAccount(); }
@@ -737,8 +810,20 @@ $('#account-body').addEventListener('click', async (e) => {
 
 $('#account-body').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('#acc-email').value.trim(); const pass = $('#acc-pass').value;
   const msg = $('#acc-msg'); msg.textContent = '⏳ Einen Moment …';
+  if (accountMode === 'join') {
+    const wasIn = Sync.loggedIn;
+    try {
+      await Sync.join($('#acc-code').value, { name: $('#acc-name').value.trim(), email: $('#acc-email')?.value.trim(), password: $('#acc-pass')?.value });
+      accountMode = 'login'; msg.textContent = '';
+      toast('Willkommen in der Familie ✔');
+      return wasIn ? show('parent') : renderAccount();
+    } catch (err) {
+      msg.textContent = err?.response?.message || (err.status ? 'Das hat nicht geklappt.' : 'Keine Verbindung zum Server.');
+    }
+    return;
+  }
+  const email = $('#acc-email').value.trim(); const pass = $('#acc-pass').value;
   try {
     if (accountMode === 'register') await Sync.register(email, pass); else await Sync.login(email, pass);
     msg.textContent = '';

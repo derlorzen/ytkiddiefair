@@ -403,7 +403,7 @@ const GameKit = {
       if (rec) this.mergeInto(id, rec.data);
       const data = this.dataOf(id);
       if (rec) { if (JSON.stringify(rec.data) !== JSON.stringify(data)) await col.update(rec.id, { data }); }
-      else await col.create({ owner: Sync.userId, game: id, data });
+      else await col.create({ owner: Sync.ownerId, game: id, data });
     } catch (e) { console.warn('Spielstand', e); }
   },
   async sync() {

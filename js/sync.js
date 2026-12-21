@@ -61,6 +61,10 @@ const Sync = {
   get loggedIn() { return !!(this.pb && this.pb.authStore.isValid && this.pb.authStore.record); },
   get userId() { return this.pb?.authStore.record?.id || ''; },
   get email() { return this.pb?.authStore.record?.email || ''; },
+  /** Familien-Datensätze gehören immer dem Hauptkonto – auch wenn ein eingeladener Elternteil angemeldet ist. */
+  get ownerId() { const r = this.pb?.authStore.record; return (r && (r.family_owner || r.id)) || ''; },
+  get isMember() { return !!this.pb?.authStore.record?.family_owner; },
+  get displayName() { const r = this.pb?.authStore.record; return (r && (r.name || String(r.email || '').split('@')[0])) || ''; },
 
   /* ---------- Verbindung ---------- */
   async init() {
@@ -144,6 +148,38 @@ const Sync = {
     this.status = 'aus';
   },
 
+  /** Mit Einladungscode einer Familie beitreten: neues Konto anlegen oder das angemeldete verbinden. */
+  async join(code, { email, password, name } = {}) {
+    if (this.loggedIn) {
+      await this.pb.send('/api/kk/join', { method: 'POST', body: { code, name } });
+      await this.resetFamilyState();
+      await this.pb.collection('users').authRefresh();
+      return this.start();
+    }
+    await this.pb.send('/api/kk/join', { method: 'POST', body: { code, name, email, password } });
+    return this.login(email, password);
+  },
+
+  /** Lokalen Abgleich-Stand vergessen (beim Wechsel in eine andere Familie gilt der Server). */
+  async resetFamilyState() {
+    this.stopRealtime(); clearInterval(this._loop); this.ready = false;
+    if (window.Live) { Live.devices = {}; Live.recId = null; store.set('kk.devRec', null); }
+    this.familyId = null; store.set('kk.familyId', null);
+    this.settingsStamp = ''; store.set('kk.settingsStamp', '');
+    this.setBase(null); this.setDirty(false); store.set('kk.complSince', '');
+  },
+
+  family() { return this.pb.send('/api/kk/family', { method: 'GET' }); },
+  invite() { return this.pb.send('/api/kk/invite', { method: 'POST' }); },
+  async removeMember(id) {
+    await this.pb.send('/api/kk/family/remove', { method: 'POST', body: { id } });
+    if (id === this.userId) { await this.resetFamilyState(); await this.pb.collection('users').authRefresh(); await this.start(); }
+  },
+  async setName(name) {
+    await this.pb.collection('users').update(this.userId, { name });
+    await this.pb.collection('users').authRefresh();
+  },
+
   async resetPassword(email) {
     await this.pb.collection('users').requestPasswordReset(email);
   },
@@ -175,12 +211,12 @@ const Sync = {
   async bootstrapFamily() {
     let fam = null;
     try {
-      fam = await this.pb.collection('families').getFirstListItem(this.pb.filter('owner = {:o}', { o: this.userId }));
+      fam = await this.pb.collection('families').getFirstListItem(this.pb.filter('owner = {:o}', { o: this.ownerId }));
     } catch (e) { if (e.status !== 404) throw e; }
 
     const serverHasData = fam && fam.settings && (fam.settings.pinHash || (fam.settings.sources || []).length);
     if (!serverHasData) {
-      const body = { owner: this.userId, settings };
+      const body = { owner: this.ownerId, settings };
       fam = fam ? await this.pb.collection('families').update(fam.id, { settings }) : await this.pb.collection('families').create(body);
       this.setBase(fam.settings); this.setDirty(false);
     } else {
@@ -258,7 +294,7 @@ const Sync = {
       if (!day.recordId) {
         let r;
         try {
-          r = await col.create({ owner: this.userId, day: day.date, device: device.id, ...body });
+          r = await col.create({ owner: this.ownerId, day: day.date, device: device.id, ...body });
         } catch (e) {
           // Zeile gibt es schon (z. B. nach Neuinstallation) → übernehmen und höheren Stand behalten
           r = await col.getFirstListItem(this.pb.filter('day = {:d} && device = {:v}', { d: day.date, v: device.id }));
@@ -305,7 +341,7 @@ const Sync = {
 
   /* ---------- Erledigte Aufgaben ---------- */
   fromServer(r) {
-    return { id: r.id, day: r.day, task_id: r.task_id, title: r.title, emoji: r.emoji, minutes: r.minutes || 0, status: r.status, via: r.via, device: r.device, created: r.created };
+    return { id: r.id, day: r.day, task_id: r.task_id, title: r.title, emoji: r.emoji, minutes: r.minutes || 0, status: r.status, via: r.via, by: r.by || '', device: r.device, created: r.created };
   },
 
   mergeCompletion(r, { quiet = false } = {}) {
@@ -335,7 +371,7 @@ const Sync = {
     for (const c of completions.filter((x) => x.local)) {
       try {
         const r = await this.pb.collection('completions').create({
-          owner: this.userId, day: c.day, task_id: c.task_id, title: c.title, emoji: c.emoji,
+          owner: this.ownerId, day: c.day, task_id: c.task_id, title: c.title, emoji: c.emoji,
           minutes: c.minutes, status: c.status, via: c.via, device: c.device,
         });
         // Falls das Echtzeit-Ereignis schneller war: Doppel entfernen
@@ -370,7 +406,7 @@ const Sync = {
     if (!this.loggedIn) throw new Error('offline');
     const minutes = Math.min(task.minutes, bonusLeft());
     const r = await this.pb.collection('completions').create({
-      owner: this.userId, day: todayKey(), task_id: task.id, title: task.title, emoji: task.emoji,
+      owner: this.ownerId, day: todayKey(), task_id: task.id, title: task.title, emoji: task.emoji,
       minutes, status: 'pending', via: 'remote', device: device.id,
     });
     this.mergeCompletion(r, { quiet: true });
@@ -381,7 +417,7 @@ const Sync = {
   async decide(id, ok) {
     const c = completions.find((x) => x.id === id); if (!c) return;
     const left = Math.max(0, settings.maxBonusPerDay - bonusMinToday());
-    const body = ok ? { status: 'approved', minutes: Math.min(c.minutes, left) } : { status: 'rejected' };
+    const body = ok ? { status: 'approved', minutes: Math.min(c.minutes, left), by: this.displayName } : { status: 'rejected', by: this.displayName };
     const r = await this.pb.collection('completions').update(id, body);
     this.mergeCompletion(r, { quiet: true });
     rerender();
