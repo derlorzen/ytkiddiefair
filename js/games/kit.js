@@ -165,6 +165,16 @@ function seeded(seed) {
   let s = (seed * 9301 + 49297) % 233280 || 1;
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
+/** Sterne als Bilder statt Zahl: Pokal = 100, großer Stern = 10, kleiner Stern = 1. */
+function starPile(n, { cls = '' } = {}) {
+  n = Math.max(0, Math.floor(n || 0));
+  const cups = Math.floor(n / 100), big = Math.floor((n % 100) / 10), small = n % 10;
+  const out = [];
+  for (let i = 0; i < cups; i++) out.push('<i class="sp-cup">🏆</i>');
+  for (let i = 0; i < big; i++) out.push('<img class="sp-big" src="assets/ui/star_big.png" alt="">');
+  for (let i = 0; i < small; i++) out.push('<img class="sp-small" src="assets/ui/star.png" alt="">');
+  return `<span class="star-pile ${cls}" aria-label="${n} Sterne">${out.join('') || '<i class="sp-none">☆</i>'}</span>`;
+}
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
 /* ================================================================
@@ -183,6 +193,7 @@ const GameKit = {
   recIds: store.get('kk.gameRecs', {}),
 
   register(g) {
+    if (g.endless) g.worlds.forEach((w) => { w.levels = 1; });
     g.total = g.worlds.reduce((a, w) => a + w.levels, 0);
     this.games.push(g);
   },
@@ -192,7 +203,22 @@ const GameKit = {
   /* ---------- Fortschritt ---------- */
   stars(id) { return (this.progress[id] && this.progress[id].stars) || {}; },
   totalStars(id) { return Object.values(this.stars(id)).reduce((a, b) => a + b, 0); },
-  unlocked(id, i) { return i === 0 || (this.stars(id)[i - 1] || 0) > 0; },
+  unlocked(id, i) { const g = this.get(id); return i === 0 || (g && g.endless) || (this.stars(id)[i - 1] || 0) > 0; },
+  /* Endlos-Spiele: Sternenkonto je Gerät (wird über Geräte zusammengezählt) und Rekord je Startart */
+  bankTotal(id) { const b = (this.progress[id] && this.progress[id].bank) || {}; return Object.values(b).reduce((a, v) => a + v, 0); },
+  bankAdd(id, n) {
+    if (!n) return;
+    const p = this.progress[id] || (this.progress[id] = { stars: {} });
+    const b = p.bank || (p.bank = {}); b[device.id] = (b[device.id] || 0) + n;
+    const rec = this.statRec(id); if (rec) rec.stars += n;
+    this.saveStatsSoon();
+  },
+  best(id, mode) { const b = (this.progress[id] && this.progress[id].best) || {}; return b[mode] || 0; },
+  setBest(id, mode, n) {
+    const p = this.progress[id] || (this.progress[id] = { stars: {} });
+    const b = p.best || (p.best = {}); if ((b[mode] || 0) >= n) return false;
+    b[mode] = n; this.saveStatsSoon(); return true;
+  },
   setStars(id, i, n) {
     const p = this.progress[id] || (this.progress[id] = { stars: {} });
     if ((p.stars[i] || 0) >= n) return;
@@ -213,6 +239,12 @@ const GameKit = {
     for (const [k, v] of Object.entries((data && data.stars) || {})) {
       if ((p.stars[k] || 0) < v) { p.stars[k] = v; changed = true; }
     }
+    for (const key of ['bank', 'best']) {
+      for (const [k, v] of Object.entries((data && data[key]) || {})) {
+        const t = p[key] || (p[key] = {});
+        if ((t[k] || 0) < v) { t[k] = v; changed = true; }
+      }
+    }
     // Tagesprotokoll: je Tag und Gerät eine Zeile; die weiter fortgeschrittene gewinnt
     for (const [d, devs] of Object.entries((data && data.log) || {})) {
       const L = (p.log || (p.log = {}))[d] || (p.log[d] = {});
@@ -228,7 +260,10 @@ const GameKit = {
     const p = this.progress[id] || {};
     const log = {}; const cut = todayKey(new Date(Date.now() - 60 * 86400000));
     for (const [d, v] of Object.entries(p.log || {})) if (d >= cut) log[d] = v;
-    return { stars: p.stars || {}, log };
+    const out = { stars: p.stars || {}, log };
+    if (p.bank) out.bank = p.bank;
+    if (p.best) out.best = p.best;
+    return out;
   },
 
   /* ---------- Auswertung: Messwerte je Tag und Gerät ---------- */
@@ -288,7 +323,7 @@ const GameKit = {
       for (const g of this.games) {
         const r = rows.find((x) => x.game === g.id);
         const mine = this.dataOf(g.id);
-        if ((Object.keys(mine.stars).length || Object.keys(mine.log).length) && (!r || JSON.stringify(r.data) !== JSON.stringify(mine))) this.push(g.id);
+        if ((Object.keys(mine.stars).length || Object.keys(mine.log).length || mine.bank) && (!r || JSON.stringify(r.data) !== JSON.stringify(mine))) this.push(g.id);
       }
       if (changed && (screen === 'games' || (screen === 'game' && this.mode === 'select'))) this.render();
     } catch (e) { console.warn('Spielstände', e); }
@@ -317,7 +352,7 @@ const GameKit = {
     const g = this.get(id); if (!g || !this.mayPlay(g)) return;
     this.stopGame(); this.current = g; this.mode = 'select'; this.winsInRow = 0;
     show('game');
-    say(g.title + '. ' + g.about + ' Tippe auf ein gelbes Feld mit einer Zahl, dann geht es los.');
+    say(g.title + '. ' + g.about + (g.endless ? ' ' + (g.chooseSay || 'Such dir aus, womit du anfängst.') : ' Tippe auf ein gelbes Feld mit einer Zahl, dann geht es los.'));
   },
   render() {
     if (screen === 'games') return this.renderHub();
@@ -328,19 +363,40 @@ const GameKit = {
     const list = this.enabledGames();
     $('#games-grid').innerHTML = list.map((g) => {
       const st = this.totalStars(g.id); const max = g.total * 3;
+      const starsHtml = g.endless ? starPile(this.bankTotal(g.id), { cls: 'sp-card' }) : `⭐ ${st} / ${max}`;
       const locked = !this.isFree(g) && gameRemainingSec() <= 0;
       return `<button class="game-card ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
         <span class="gc-emoji">${g.emoji}</span>
         <b>${esc(g.title)}</b>
         <small>${esc(g.short)}</small>
-        <span class="gc-stars">⭐ ${st} / ${max}${this.isFree(g) ? ' · 🧠 zählt nicht zur Zeit' : ''}</span>
+        <span class="gc-stars">${starsHtml}${this.isFree(g) ? ' · 🧠 zählt nicht zur Zeit' : ''}</span>
         ${locked ? '<span class="gc-lock">⏳</span>' : ''}
       </button>`;
     }).join('') || '<div class="empty"><p>Mama oder Papa haben gerade keine Spiele freigegeben.</p></div>';
   },
 
+  renderEndless(g) {
+    $('#game-title').textContent = `${g.emoji} ${g.title}`;
+    $('#game-hint').hidden = true;
+    $('#btn-game-say').hidden = false;
+    const stage = $('#game-stage');
+    stage.className = 'game-stage select endless';
+    const total = this.bankTotal(g.id);
+    stage.innerHTML = `<section class="world bank"><h2 class="world-say" role="button" tabindex="0" data-wsay="Das sind alle Sterne, die du schon gesammelt hast. Zehn kleine Sterne werden zu einem großen Stern.">⭐ Deine Sterne <span class="ear">🔊</span></h2>
+        ${starPile(total, { cls: 'sp-bank' })}</section>
+      <div class="mode-grid">${g.worlds.map((w, k) => `<button class="mode-card" data-lvl="${k}" style="--mc:${w.color || g.color}" aria-label="${esc(w.name)}">
+        ${w.img ? `<img class="mode-img" src="${w.img}" alt="">` : `<span class="mode-emoji">${w.emoji}</span>`}
+        <b>${esc(w.name)}</b><small>${esc(w.desc || '')}</small>
+        <span class="mode-best">🏅 ${starPile(this.best(g.id, k))}</span>
+        <span class="ear mode-ear" data-wsay="${esc(w.name + '. ' + (w.desc || '') + (w.say ? ' ' + w.say : ''))}" role="button">🔊</span>
+      </button>`).join('')}</div>`;
+    const first = stage.querySelector('.mode-card');
+    if (first && document.documentElement.classList.contains('tv')) setTimeout(() => first.focus(), 30);
+  },
+
   renderSelect() {
     const g = this.current; const st = this.stars(g.id);
+    if (g.endless) return this.renderEndless(g);
     $('#game-title').textContent = `${g.emoji} ${g.title}`;
     $('#game-hint').hidden = true;
     $('#btn-game-say').hidden = false;
@@ -367,7 +423,7 @@ const GameKit = {
     this.stopGame();
     this.level = i; this.mode = 'play';
     const { idx, world } = this.worldOf(g, i);
-    $('#game-title').textContent = `${g.emoji} Level ${i + 1}`;
+    $('#game-title').textContent = g.endless ? `${g.emoji} ${world.name}` : `${g.emoji} Level ${i + 1}`;
     $('#game-hint').hidden = true;
     const stage = $('#game-stage');
     stage.className = 'game-stage play g-' + g.id;
@@ -380,6 +436,10 @@ const GameKit = {
       restart: () => this.startLevel(i),
       exit: () => this.back(),
       world, worldIndex: this.worldOf(g, i).w, indexInWorld: idx,
+      bank: (n) => this.bankAdd(g.id, n),
+      best: (n) => this.setBest(g.id, i, n),
+      bestOf: () => this.best(g.id, i),
+      bankTotal: () => this.bankTotal(g.id),
     };
     api.track = (k, v) => this.track(k, v);
     const rec = this.statRec(g.id); rec.plays++; this.saveStatsSoon();
@@ -440,7 +500,7 @@ const GameKit = {
   logStart() {
     if (!window.Live) return;
     const g = this.current;
-    this.entry = { lid: uid(), rid: null, day: todayKey(), device: device.id, video: 'game:' + g.id, title: `${g.title} – Level ${this.level + 1}`, src: '🎮 Spiel', started: new Date().toISOString(), seconds: 0, dirty: true };
+    this.entry = { lid: uid(), rid: null, day: todayKey(), device: device.id, video: 'game:' + g.id, title: g.endless ? `${g.title} – ${g.worlds[this.level].name}` : `${g.title} – Level ${this.level + 1}`, src: '🎮 Spiel', started: new Date().toISOString(), seconds: 0, dirty: true };
     Live.watch.push(this.entry); Live.saveWatch();
   },
   logEnd() { if (this.entry && window.Live) { Live.saveWatch(); Live.pushWatch(); } this.entry = null; },
@@ -450,6 +510,7 @@ const GameKit = {
   },
 };
 window.GameKit = GameKit;
+window.starPile = starPile;
 
 /* Sekundentakt: Zeitkonto und Verlauf */
 setInterval(() => {
@@ -482,6 +543,7 @@ $('#btn-game-sfx').addEventListener('click', () => {
 });
 $('#btn-game-sfx').textContent = Sfx.on ? '🔊' : '🔇';
 $('#game-stage').addEventListener('click', (e) => {
+  if (e.target.closest('.mode-ear')) return;
   const b = e.target.closest('[data-lvl]'); if (!b || GameKit.mode !== 'select') return;
   sfx('click'); GameKit.startLevel(Number(b.dataset.lvl));
 });

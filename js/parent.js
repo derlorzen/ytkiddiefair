@@ -337,7 +337,9 @@ async function renderInsights() {
   const gameRows = GameKit.games.map((g) => {
     const a = GameKit.agg(g.id, from, to), b = GameKit.agg(g.id, pFrom, pTo);
     if (!a.plays && !b.plays) return '';
-    const parts = [`${m(a.sec)} Min`, `${a.wins} ${a.wins === 1 ? 'Level' : 'Level'} geschafft ${trendHtml(a.wins, b.plays ? b.wins : null)}`];
+    const parts = [`${m(a.sec)} Min`, g.endless
+      ? `${a.plays} ${a.plays === 1 ? 'Runde' : 'Runden'}, ${a.stars} Sterne gesammelt ${trendHtml(a.stars, b.plays ? b.stars : null)}`
+      : `${a.wins} ${a.wins === 1 ? 'Level' : 'Level'} geschafft ${trendHtml(a.wins, b.plays ? b.wins : null)}`];
     if (a.m.tasks) {
       const acc = (x) => Math.round(100 * (1 - (x.m.errors || 0) / Math.max(1, x.m.tasks)));
       parts.push(`${acc(a)} % beim ersten Versuch richtig ${trendHtml(acc(a), b.m.tasks ? acc(b) : null, { fmt: (v) => v + ' %' })}`);

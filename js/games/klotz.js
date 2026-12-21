@@ -1,5 +1,7 @@
-/* Klotzkiste – ein ruhiges Fallklötzchen-Puzzle für Kinder.
- * Ziele je Level: Reihen voll machen, Edelsteine aus einem Stapel befreien, mit wenigen Klötzen auskommen.
+/* Klotzkiste – ein Fallklötzchen-Spiel ohne Ende für Kinder.
+ * Zwei Startarten: „Kleine Klötze“ (erst Klötze aus drei Steinen, später kommen die großen dazu)
+ * und „Große Klötze“ (gleich alle Formen aus vier Steinen). Mit jeder Stufe fallen die Klötze schneller.
+ * Für volle Reihen gibt es Sterne (als Bilder, nicht als Zahl), die sich auf einem Sternenkonto sammeln.
  * Bedienung: Tasten / Fernbedienung (◀ ▶ drehen ▲, runter ▼, OK = ganz fallen lassen),
  * Touch-Knöpfe oder Wischen auf dem Spielfeld (tippen = drehen). */
 'use strict';
@@ -19,7 +21,6 @@
     D: { n: 1, c: [[0, 0]], col: '#9aa0a6', t: 'grey' },
   };
   const TRI = ['I3', 'L3'];
-  const EASY4 = ['O', 'I', 'T', 'L', 'J'];
   const ALL4 = ['O', 'I', 'T', 'L', 'J', 'S', 'Z'];
   const H = 14;
   const GEMCOL = ['blue', 'green', 'pink', 'red', 'yellow', 'orange'];
@@ -53,73 +54,51 @@
     return artP;
   }
 
-  /* ---------- Level ---------- */
-  const LV = [];
-  [3, 4, 5, 6, 6, 7, 8, 10].forEach((n, k) => LV.push({ w: 7, set: k < 6 ? TRI : [...TRI, 'O'], goal: 'lines', lines: n, speed: 1000 - k * 30 }));
-  [4, 5, 6, 8, 8, 10, 12, 14].forEach((n, k) => LV.push({ w: 8, set: k < 3 ? EASY4 : ALL4, goal: 'lines', lines: n, speed: 900 - k * 30 }));
-  [[2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [5, 4], [6, 5], [7, 6]].forEach(([rows, gems], k) => LV.push({ w: 8, set: k < 2 ? EASY4 : ALL4, goal: 'gems', rows, gems, speed: 850 - k * 25 }));
-  [
-    { goal: 'lines', lines: 6, limit: true },
-    { goal: 'gems', rows: 5, gems: 4 },
-    { goal: 'lines', lines: 10, limit: true },
-    { goal: 'gems', rows: 6, gems: 5, limit: true },
-    { goal: 'lines', lines: 14 },
-    { goal: 'gems', rows: 7, gems: 6, limit: true },
-    { goal: 'lines', lines: 16, limit: true },
-    { goal: 'gems', rows: 8, gems: 8, limit: true },
-  ].forEach((o, k) => LV.push({ w: 10, set: ALL4, speed: 700 - k * 30, ...o }));
-
-  const WORLDS = [
-    { name: 'Kleine Klötze', emoji: '🟦', levels: 8, desc: 'Klötze aus drei Steinen. Mach die Reihen voll!' },
-    { name: 'Große Klötze', emoji: '🧱', levels: 8, desc: 'Jetzt mit vier Steinen – und alle Formen.' },
-    { name: 'Schatzsuche', emoji: '💎', levels: 8, desc: 'Räume Reihen ab, bis alle Edelsteine befreit sind.' },
-    { name: 'Profi-Kiste', emoji: '🏆', levels: 8, desc: 'Breite Kiste, schnellere Klötze und nur wenige Teile.' },
+  /* ---------- Startarten ---------- */
+  // sets: ab welcher Stufe welche Formen kommen (mit Ansage)
+  const MODES = [
+    { w: 8, base: 950, linesPer: 6, starEvery: 3, sets: [
+      { from: 1, set: TRI },
+      { from: 3, set: [...TRI, 'O', 'I'], say: 'Jetzt kommen große Klötze mit vier Steinen!' },
+      { from: 4, set: [...TRI, 'O', 'I', 'T', 'L', 'J'], say: 'Noch mehr große Klötze!' },
+      { from: 5, set: [...TRI, ...ALL4], say: 'Jetzt kommen auch die Zickzack-Klötze.' },
+      { from: 7, set: ALL4, say: 'Ab jetzt nur noch große Klötze – wie bei den Profis!' },
+    ] },
+    { w: 10, base: 820, linesPer: 8, starEvery: 3, sets: [{ from: 1, set: ALL4 }] },
   ];
+  const WORLDS = [
+    { name: 'Kleine Klötze', emoji: '🟦', img: 'assets/games/klotz/mode0.png', color: '#5b8def', desc: 'Fang mit kleinen Klötzen an. Später kommen die großen dazu.', say: 'Mit der Zeit wird es immer schneller.' },
+    { name: 'Große Klötze', emoji: '🧱', img: 'assets/games/klotz/mode1.png', color: '#f2b52c', desc: 'Gleich mit allen großen Klötzen aus vier Steinen.', say: 'Mit der Zeit wird es immer schneller und schwerer.' },
+  ];
+  const speedOf = (M, st) => Math.max(110, Math.round(M.base * Math.pow(0.85, st - 1)));
+  const stageIcon = (st) => (st <= 2 ? '🐢' : st <= 4 ? '🐇' : st <= 6 ? '🐎' : st <= 8 ? '🐆' : '🚀');
+  const NUM = ['null', 'einen', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
 
   /* ---------- Spiel ---------- */
   function play(stage, li, api) {
-    const L = LV[li];
-    const W = L.w;
-    const rng = seeded(li * 131 + 7);
-    const rint = (n) => Math.floor(rng() * n);
-    const size = SHAPES[L.set[0]].c.length;
-
-    // Feld: null oder { col, gem }
+    const M = MODES[li] || MODES[0];
+    const W = M.w;
+    const rint = (n) => Math.floor(Math.random() * n);
     const grid = Array.from({ length: H }, () => Array(W).fill(null));
-    let gemsLeft = 0, linesLeft = L.lines || 0, par = 0;
-    if (L.goal === 'gems') {
-      const gemCells = [];
-      for (let r = 0; r < L.rows; r++) {
-        const y = H - 1 - r; const holes = new Set([rint(W)]);
-        if (rng() < 0.5) holes.add(rint(W));
-        for (let x = 0; x < W; x++) if (!holes.has(x)) { grid[y][x] = { col: '#8d8a99', t: 'stone' }; gemCells.push([x, y]); }
-      }
-      // Edelsteine eher in die unteren Reihen, aber nie alle ganz unten
-      const order = gemCells.map((c) => [c, rng() + (H - 1 - c[1]) * 0.15]).sort((a, b) => a[1] - b[1]).map((a) => a[0]);
-      const rowsWithGem = new Set();
-      for (let k = 0; k < L.gems && k < order.length; k++) { const [x, y] = order[k]; grid[y][x].gem = GEMCOL[k % GEMCOL.length]; rowsWithGem.add(y); }
-      gemsLeft = Math.min(L.gems, order.length);
-      const lowest = Math.max(...rowsWithGem);
-      let need = 0;
-      for (let y = H - L.rows; y <= lowest; y++) for (let x = 0; x < W; x++) if (!grid[y][x]) need++;
-      par = Math.ceil(((need + (lowest - (H - L.rows) + 1) * 2) / size) * 1.6) + 2;
-    } else {
-      par = Math.ceil((linesLeft * W) / size * 1.2);
-    }
-    const limit = L.limit ? Math.ceil(par * 1.45) : 0;
+    let stageN = 1, lines = 0, stars = 0, shown = 0, meter = 0, used = 0, gemIn = 5 + rint(4);
+    const setNow = () => { let s = M.sets[0]; for (const x of M.sets) if (stageN >= x.from) s = x; return s; };
 
-    // Beutel mit reproduzierbarer Reihenfolge
+    // Beutel: jede Form kommt einmal, dann wird neu gemischt
     let bag = [];
-    const nextKind = () => { if (!bag.length) { bag = L.set.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = rint(i + 1); [bag[i], bag[j]] = [bag[j], bag[i]]; } } return bag.pop(); };
+    const nextKind = () => {
+      if (!bag.length) { bag = setNow().set.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = rint(i + 1); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+      return bag.pop();
+    };
 
     stage.innerHTML = `<div class="arcade">
       <div class="arcade-side">
-        <div class="g-card k-goal"></div>
+        <div class="g-card k-stage"></div>
         <div class="g-card">Nächster<canvas class="k-next" width="120" height="120"></canvas></div>
-        <div class="g-card k-count"></div>
+        <div class="g-card k-stars" role="button" tabindex="-1">Sterne<div class="k-meter">${'<i></i>'.repeat(M.starEvery)}</div><div class="k-pile"></div></div>
       </div>
-      <div class="arcade-main"><canvas class="k-board"></canvas>
-        <div class="arcade-over" hidden><div><h2></h2><p></p><button class="btn big primary" data-k="again">↻ Nochmal</button></div></div></div>
+      <div class="arcade-main"><canvas class="k-board"></canvas><div class="k-banner"></div>
+        <div class="arcade-over" hidden><div><h2></h2><p class="k-over-text"></p><div class="k-over-stars"></div><p class="k-rec"></p>
+          <div class="row"><button class="btn big primary" data-k="again">↻ Nochmal</button><button class="btn big" data-k="done">✔ Fertig</button></div></div></div></div>
       <div class="arcade-pad">
         <button data-p="rot" aria-label="Drehen">⟳</button>
         <button data-p="left" aria-label="Links">◀</button>
@@ -131,11 +110,15 @@
     const cv = stage.querySelector('.k-board'); const g = cv.getContext('2d');
     const nv = stage.querySelector('.k-next'); const ng = nv.getContext('2d');
     const over = stage.querySelector('.arcade-over');
-    const goalEl = stage.querySelector('.k-goal'); const countEl = stage.querySelector('.k-count');
+    const stageEl = stage.querySelector('.k-stage'); const pileEl = stage.querySelector('.k-pile');
+    const meterEls = [...stage.querySelectorAll('.k-meter i')];
+    const banner = stage.querySelector('.k-banner');
     let cell = 30;
 
-    let cur = null, next = nextKind(), used = 0, dead = false, ended = false, paused = false;
+    let cur = null, next = nextKind(), dead = false, ended = false, paused = false;
     let lastFall = 0, lockAt = 0, lockMoves = 0, flash = null, softDrop = false, raf = 0;
+    const timers = new Set();
+    const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
 
     const cellsOf = (p, rot = p.rot) => {
       const s = SHAPES[p.kind]; let c = s.c;
@@ -147,22 +130,67 @@
     function spawn() {
       const kind = next; next = nextKind();
       const s = SHAPES[kind];
-      cur = { kind, rot: 0, x: Math.floor((W - s.n) / 2), y: kind === 'I' ? -1 : 0 };
+      cur = { kind, rot: 0, x: Math.floor((W - s.n) / 2), y: kind === 'I' ? -1 : 0, gem: null };
       used++; lockMoves = 0; lockAt = 0;
-      drawNext(); hud();
-      if (!fits(cur)) { cur = null; return gameOver('Die Kiste ist voll!', 'Macht nichts – probier es gleich nochmal.'); }
-      if (limit && used > limit) { cur = null; return gameOver('Keine Klötze mehr!', `Du hattest ${limit} Klötze. Versuch, die Lücken genauer zu füllen.`); }
+      if (--gemIn <= 0) { cur.gem = { i: rint(s.c.length), col: GEMCOL[rint(GEMCOL.length)] }; gemIn = 6 + rint(5); }
+      drawNext();
+      if (!fits(cur)) { cur = null; gameOver(); }
     }
-    function gameOver(title, text) {
-      ended = true; sfx('over');
-      over.querySelector('h2').textContent = title; over.querySelector('p').textContent = text;
-      over.hidden = false; api.say(title + ' ' + text);
-      setTimeout(() => over.querySelector('button').focus(), 30);
-    }
+
+    /* ---------- Anzeige ---------- */
     function hud() {
-      goalEl.innerHTML = L.goal === 'gems' ? `💎 Edelsteine<b>${gemsLeft}</b>` : `Reihen<b>${linesLeft}</b>`;
-      countEl.innerHTML = limit ? `Klötze<b>${Math.max(0, limit - used + (cur ? 1 : 0))}</b>` : `Klötze<b>${used}</b>`;
+      stageEl.innerHTML = `<span class="k-stage-ico">${stageIcon(stageN)}</span> Stufe<b>${stageN}</b>`;
+      meterEls.forEach((m, k) => m.classList.toggle('on', k < meter));
     }
+    function renderPile() { pileEl.innerHTML = starPile(shown); }
+    let bannerT = 0;
+    function showBanner(text, ms = 1500) {
+      banner.textContent = text; banner.classList.add('on');
+      clearTimeout(bannerT); bannerT = later(() => banner.classList.remove('on'), ms);
+    }
+    // Stern fliegt vom Spielfeld in die Sternen-Leiste
+    function flyStar(gx, gy, delay) {
+      later(() => {
+        const r = cv.getBoundingClientRect(); const t = pileEl.getBoundingClientRect();
+        const sx = r.left + gx * cell - 22, sy = r.top + gy * cell - 22;
+        const last = pileEl.lastElementChild ? pileEl.lastElementChild.getBoundingClientRect() : t;
+        const tx = (last.width ? last.right : t.left) + 4 - 22, ty = (last.height ? last.top + last.height / 2 : t.top + 10) - 22;
+        const img = document.createElement('img'); img.src = 'assets/ui/star_big.png'; img.className = 'k-fly'; img.alt = '';
+        img.style.left = sx + 'px'; img.style.top = sy + 'px';
+        document.body.appendChild(img); flying.add(img);
+        requestAnimationFrame(() => requestAnimationFrame(() => { img.style.transform = `translate(${tx - sx}px, ${ty - sy}px) scale(.55)`; img.style.opacity = '0'; }));
+        later(() => {
+          img.remove(); flying.delete(img);
+          shown++; renderPile(); sfx('coin', { rate: 1 + Math.min(0.5, (shown % 10) * 0.05) });
+          if (shown % 10 === 0) { sfx('fanfare'); showBanner('🌟 Zehn Sterne – ein großer Stern!', 1800); api.say('Zehn Sterne! Daraus wird ein großer Stern.'); }
+        }, 780);
+      }, delay);
+    }
+    const flying = new Set();
+    function earn(n, gx, gy) {
+      if (n <= 0) return;
+      stars += n; api.bank(n);
+      for (let k = 0; k < n; k++) flyStar(gx + (k - (n - 1) / 2) * 0.8, gy, k * 220);
+    }
+
+    function gameOver() {
+      if (ended) return;
+      ended = true; sfx('over');
+      api.track('maxLines', lines); api.track('maxStage', stageN);
+      const rec = stars > 0 && api.best(stars);
+      later(() => {
+        over.querySelector('h2').textContent = 'Die Kiste ist voll!';
+        over.querySelector('.k-over-text').textContent = stars ? 'So viele Sterne hast du gesammelt:' : 'Diesmal kein Stern – probier es gleich nochmal!';
+        over.querySelector('.k-over-stars').innerHTML = stars ? starPile(stars) : '';
+        over.querySelector('.k-rec').textContent = rec ? '🏅 Neuer Rekord!' : '';
+        over.hidden = false;
+        if (rec) sfx('fanfare');
+        api.say('Die Kiste ist voll! ' + (stars ? `Du hast ${stars < NUM.length ? NUM[stars] : stars} ${stars === 1 ? 'Stern' : 'Sterne'} gesammelt.` + (rec ? ' Das ist ein neuer Rekord!' : ' Super!') : 'Macht nichts, probier es gleich nochmal.'));
+        setTimeout(() => over.querySelector('button').focus(), 30);
+      }, 700);
+    }
+
+    /* ---------- Bewegen ---------- */
     function move(dx) {
       if (!cur || flash || ended) return false;
       const p = { ...cur, x: cur.x + dx };
@@ -194,9 +222,9 @@
     }
     function lock(hard) {
       const cells = cellsOf(cur);
-      if (cells.some(([, y]) => y < 0)) { cur = null; return gameOver('Die Kiste ist voll!', 'Macht nichts – probier es gleich nochmal.'); }
+      if (cells.some(([, y]) => y < 0)) { cur = null; return gameOver(); }
       const sh = SHAPES[cur.kind]; const t0 = performance.now();
-      cells.forEach(([x, y]) => { grid[y][x] = { col: sh.col, t: sh.t, land: t0 }; });
+      cells.forEach(([x, y], k) => { grid[y][x] = { col: sh.col, t: sh.t, land: t0, gem: cur.gem && cur.gem.i === k ? cur.gem.col : null }; });
       cells.forEach(([x, y]) => { if (!cells.some(([a, b]) => a === x && b === y + 1)) puff(x + 0.5, y + 1, 2); });
       cur = null; if (!hard) sfx('bump');
       const full = [];
@@ -204,33 +232,44 @@
       if (full.length) {
         flash = { rows: full, start: performance.now(), until: performance.now() + 420 }; sfx('line');
         full.forEach((y) => { for (let x = 0; x < W; x++) { const c = grid[y][x]; burst(x + 0.5, y + 0.5, c.gem ? 0 : 2, c.t); if (c.gem) gemFly(x + 0.5, y + 0.5, c.gem); } });
-      }
-      else afterLock();
+      } else afterLock();
     }
     function clearRows(rows) {
-      let gems = 0;
-      rows.forEach((y) => grid[y].forEach((c) => { if (c && c.gem) gems++; }));
+      const gemCells = [];
+      rows.forEach((y) => grid[y].forEach((c, x) => { if (c && c.gem) gemCells.push([x, y]); }));
+      const midY = rows.reduce((a, b) => a + b, 0) / rows.length + 0.5;
       for (const y of rows.sort((a, b) => a - b)) { grid.splice(y, 1); grid.unshift(Array(W).fill(null)); }
-      linesLeft = Math.max(0, linesLeft - rows.length);
-      if (gems) { gemsLeft -= gems; sfx('gem'); api.say(gemsLeft ? pick(['Ein Edelstein!', 'Juhu, befreit!', 'Funkel!']) : 'Alle Edelsteine!'); }
-      else if (rows.length >= 2) api.say(pick(['Super, zwei auf einmal!', 'Wow!', 'Klasse!']));
-    }
-    function afterLock() {
-      hud();
-      const done = L.goal === 'gems' ? gemsLeft <= 0 : linesLeft <= 0;
-      if (done) {
-        ended = true;
-        const stars = used <= par ? 3 : used <= par * 1.35 ? 2 : 1;
-        setTimeout(() => api.win(stars), 500);
-        return;
+      const n = rows.length;
+      lines += n; meter += n; api.track('lines', n); api.track('maxLines', lines);
+      let got = 0;
+      while (meter >= M.starEvery) { meter -= M.starEvery; got++; }
+      const bonus = n >= 2 ? n - 1 : 0;
+      earn(got + bonus, W / 2, midY);
+      gemCells.forEach(([x, y]) => earn(1, x + 0.5, y + 0.5));
+      if (gemCells.length) { sfx('gem'); api.say(pick(['Ein Edelstein! Der gibt einen Extra-Stern.', 'Juhu, Edelstein befreit!', 'Funkel! Extra-Stern!'])); }
+      else if (n >= 2) { showBanner(n >= 4 ? '🤩 Vier auf einmal!' : n === 3 ? '😃 Drei auf einmal!' : '🙂 Zwei auf einmal!'); api.say(pick(['Super, mehrere Reihen auf einmal! Extra-Stern!', 'Wow! Extra-Stern!', 'Klasse, gleich mehrere Reihen!'])); }
+      else if (got && stars <= 2) api.say('Ein Stern!');
+      // nächste Stufe
+      if (lines >= stageN * M.linesPer) {
+        const before = setNow();
+        stageN++;
+        const now = setNow();
+        later(() => {
+          sfx('up'); showBanner(`${stageIcon(stageN)} Stufe ${stageN}!`, 1800);
+          earn(1, W / 2, 3);
+          api.say(`Stufe ${stageN}! ` + (now !== before && now.say ? now.say + ' ' : '') + pick(['Jetzt wird es schneller.', 'Die Klötze fallen jetzt schneller.', 'Schneller!']));
+          if (now !== before) bag = [];
+        }, 500);
+        api.track('maxStage', stageN);
       }
-      spawn();
+      hud();
     }
+    function afterLock() { hud(); spawn(); }
 
     /* ---------- Zeichnen ---------- */
     let dpr = 1, shake = 0, parts = [], art = ART;
     if (!art) loadArt().then((A) => { art = A; drawNext(); }).catch(() => {});
-    const puff = (x, y, n) => { for (let i = 0; i < n; i++) parts.push({ k: 'puff', x: x + (rng() - 0.5) * 0.6, y, vx: (rng() - 0.5) * 2, vy: -0.6 - rng() * 0.8, life: 0, max: 380, r: 0.18 + rng() * 0.12 }); };
+    const puff = (x, y, n) => { for (let i = 0; i < n; i++) parts.push({ k: 'puff', x: x + (Math.random() - 0.5) * 0.6, y, vx: (Math.random() - 0.5) * 2, vy: -0.6 - Math.random() * 0.8, life: 0, max: 380, r: 0.18 + Math.random() * 0.12 }); };
     const burst = (x, y, n, t) => { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 5; parts.push({ k: 's_' + (t === 'purple' || t === 'stone' ? 'yellow' : t || 'yellow'), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, g: 14, life: 0, max: 700 + Math.random() * 300, r: 0.35 + Math.random() * 0.2, spin: (Math.random() - 0.5) * 8 }); } };
     const gemFly = (x, y, col) => {
       parts.push({ k: 'g_' + col, x, y, vx: 0, vy: -9, g: 0, life: 0, max: 900, r: 0.75, spin: 0, gem: true });
@@ -303,7 +342,10 @@
           }
         }
       }
-      if (cur) { const sh = SHAPES[cur.kind]; cellsOf(cur).forEach(([x, y]) => { if (y >= 0) tile(g, x * s, y * s, s, sh.t, sh.col); }); }
+      if (cur) {
+        const sh = SHAPES[cur.kind];
+        cellsOf(cur).forEach(([x, y], k) => { if (y < 0) return; tile(g, x * s, y * s, s, sh.t, sh.col); if (cur.gem && cur.gem.i === k) sprite(g, 'g_' + cur.gem.col, x * s + s / 2, y * s + s / 2, s * 0.72); });
+      }
       // Partikel
       parts = parts.filter((p) => (p.life += dt) < p.max);
       for (const p of parts) {
@@ -341,9 +383,9 @@
       raf = requestAnimationFrame(loop);
       if (paused || document.hidden) { lastFall = now; draw(now); return; }
       if (flash) {
-        if (now >= flash.until) { const rows = flash.rows; flash = null; clearRows(rows); afterLock(); }
+        if (now >= flash.until) { const rows = flash.rows; flash = null; clearRows(rows); if (!ended) spawn(); }
       } else if (cur && !ended) {
-        const interval = softDrop ? 45 : L.speed;
+        const interval = softDrop ? 45 : speedOf(M, stageN);
         if (now - lastFall >= interval) { lastFall = now; stepDown(); }
         if (lockAt && now >= lockAt) { if (!fits({ ...cur, y: cur.y + 1 })) lock(); else lockAt = 0; }
       }
@@ -396,30 +438,45 @@
     });
 
     over.querySelector('[data-k="again"]').addEventListener('click', () => api.restart());
+    over.querySelector('[data-k="done"]').addEventListener('click', () => api.exit());
+    stage.querySelector('.k-stars').addEventListener('click', () => api.say(stars ? `Du hast in dieser Runde ${stars < NUM.length ? NUM[stars] : stars} ${stars === 1 ? 'Stern' : 'Sterne'}. Für volle Reihen gibt es Sterne.` : 'Für volle Reihen bekommst du Sterne.'));
     const ro = new ResizeObserver(() => fit());
     ro.observe(stage);
-    fit();
+    fit(); hud(); renderPile();
     spawn();
     raf = requestAnimationFrame(loop);
-    const goalText = L.goal === 'gems' ? `Befreie ${gemsLeft} Edelsteine. Mach die Reihen mit den Edelsteinen voll.` : `Mach ${linesLeft} Reihen voll.`;
-    const how = li === 0 ? 'Von oben fallen Klötze in die Kiste. Mit den Pfeilen links und rechts schiebst du den Klotz. Mit dem Kreis-Pfeil drehst du ihn. Mit dem Pfeil nach unten fällt er schneller, mit dem untersten Knopf plumpst er sofort runter. Wenn eine Reihe ganz voll ist, verschwindet sie. ' : '';
-    api.say(how + goalText + (limit ? ` Du hast nur ${limit} Klötze.` : '') + (li === 0 ? ' Der graue Schatten zeigt dir, wo der Klotz landet.' : ''));
-    api.setHint((L.goal === 'gems' ? `💎 Befreie ${gemsLeft} Edelsteine` : `Mach ${linesLeft} Reihen voll`) + (limit ? ` · nur ${limit} Klötze` : '') + ' · ⭐⭐⭐ mit wenigen Klötzen');
+    const first = !store.get('kk.klotzHow', false); store.set('kk.klotzHow', true);
+    const how = first ? 'Von oben fallen Klötze in die Kiste. Mit den Pfeilen links und rechts schiebst du den Klotz. Mit dem Kreis-Pfeil drehst du ihn. Mit dem Pfeil nach unten fällt er schneller, mit dem untersten Knopf plumpst er sofort runter. Der Schatten zeigt dir, wo der Klotz landet. ' : '';
+    const goalText = 'Mach die Reihen voll. Für volle Reihen bekommst du Sterne. Mit der Zeit wird es immer schneller.';
+    api.say(how + goalText + (first ? ' Manchmal steckt ein Edelstein in einem Klotz – der gibt einen Extra-Stern.' : ''));
+    api.setHint('Reihen voll machen · Sterne sammeln · es wird immer schneller');
 
     return {
-      destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); stopRep(); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true); },
+      destroy() {
+        dead = true; cancelAnimationFrame(raf); ro.disconnect(); stopRep();
+        timers.forEach(clearTimeout); flying.forEach((f) => f.remove());
+        window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true);
+      },
       repeat() { api.say(goalText); },
-      _t: { grid, get cur() { return cur; }, set cur(v) { cur = v; } },
+      _t: { grid, get cur() { return cur; }, set cur(v) { cur = v; }, get st() { return { stageN, lines, stars, shown, meter, ended }; }, setLines(n) { lines = n; } },
     };
   }
 
   GameKit.register({
-    id: 'klotz', title: 'Klotzkiste', emoji: '🧱', color: '#f2b52c', learning: false,
-    short: 'Fallende Klötze drehen und Reihen füllen',
-    about: 'Drehe die fallenden Klötze und mach Reihen voll. Plane voraus: Der nächste Klotz steht schon daneben.',
+    id: 'klotz', title: 'Klotzkiste', emoji: '🧱', color: '#f2b52c', learning: false, endless: true,
+    short: 'Fallende Klötze drehen, Reihen füllen, Sterne sammeln',
+    about: 'Drehe die fallenden Klötze und mach Reihen voll. Für volle Reihen gibt es Sterne. Mit der Zeit wird es immer schneller.',
+    chooseSay: 'Willst du mit kleinen Klötzen anfangen oder gleich mit den großen? Tippe auf ein Bild.',
     worlds: WORLDS,
     music: 'klotz',
     play,
-    _levels: LV,
+    insights(a, b, trend) {
+      const out = [];
+      if (a.m.lines) out.push(`${a.m.lines} Reihen geleert ${trend(a.m.lines, b.m.lines || null)}`);
+      if (a.m.maxLines) out.push(`Beste Runde: ${a.m.maxLines} Reihen ${trend(a.m.maxLines, b.m.maxLines || null)}`);
+      if (a.m.maxStage) out.push(`Höchste Stufe: ${a.m.maxStage} ${trend(a.m.maxStage, b.m.maxStage || null)}`);
+      return out;
+    },
+    _modes: MODES,
   });
 })();

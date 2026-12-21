@@ -159,7 +159,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | 🤖 **Robo-Pfad** | Programmieren: Befehle aneinanderreihen, Schleifen, Drehen, eigene „Zaubersprüche“ (Funktionen) | 60 |
 | 🔢 **Zahlenzauber** | Zählen, Plus und Minus bis 20, Zahlenhäuser, Rechenpyramiden, Waage, Geld, Teilen | 40 |
 | 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
-| 🧱 **Klotzkiste** | Fallende Klötze drehen und Reihen füllen, Edelsteine befreien, mit wenigen Klötzen auskommen | 32 |
+| 🧱 **Klotzkiste** | Endlos-Spiel: fallende Klötze drehen und Reihen füllen. Zwei Startarten (kleine Klötze aus drei Steinen, später kommen große dazu; oder gleich alle großen). Mit jeder Stufe wird es schneller. Für volle Reihen, mehrere Reihen auf einmal und Edelsteine gibt es Sterne, die als Bilder gezeigt werden (10 kleine = 1 großer Stern, 100 = Pokal) und sich auf einem Sternenkonto sammeln. | 32 |
 | 🧭 **Bruno der Forscher** | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
 | 🦉 **Eulen-Wache** | Impulskontrolle: nur beim richtigen Bild tippen, bei anderen warten; Regelwechsel, Ampel (erst bei Grün) | 30 |
 | 🚂 **Merk-Zug** | Arbeitsgedächtnis: Tiere im Zug merken – vorwärts, fehlendes Tier, nach Wagenfarbe, rückwärts; Länge passt sich an | 30 |

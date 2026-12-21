@@ -338,3 +338,45 @@ html.tv .bruno-pad, html.tv .arcade-pad { display: none; }
 .bruno-load[hidden] { display: none; }
 .bl-spin { display: inline-block; font-size: 56px; animation: kk-spin 1.6s linear infinite; }
 @keyframes kk-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Sterne als Bilder, Endlos-Spiele ---------- */
+.star-pile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; vertical-align: middle; }
+.star-pile img { display: block; }
+.star-pile .sp-small { width: 22px; height: 22px; }
+.star-pile .sp-big { width: 38px; height: 38px; margin: -4px -2px; }
+.star-pile .sp-cup { font-style: normal; font-size: 30px; line-height: 1; }
+.star-pile .sp-none { font-style: normal; font-size: 22px; opacity: .35; }
+.star-pile.sp-card .sp-small { width: 16px; height: 16px; }
+.star-pile.sp-card .sp-big { width: 28px; height: 28px; }
+.star-pile.sp-bank { gap: 4px; min-height: 44px; }
+.star-pile.sp-bank .sp-small { width: 34px; height: 34px; }
+.star-pile.sp-bank .sp-big { width: 58px; height: 58px; }
+.star-pile.sp-bank .sp-cup { font-size: 46px; }
+.endless .bank h2 { margin-bottom: 8px; }
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.mode-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 18px 18px; border-radius: 26px; background: var(--card); box-shadow: 0 6px 0 color-mix(in srgb, var(--mc) 70%, #000), var(--shadow); border: 4px solid var(--mc); text-align: center; transition: transform .12s; }
+.mode-card:hover, .mode-card:focus-visible { transform: translateY(-3px); }
+.mode-card:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--mc) 70%, #000); }
+.mode-card .mode-img { height: 92px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0,0,0,.15)); }
+.mode-card b { font-size: 26px; }
+.mode-card small { font-size: 16px; color: var(--muted, #6b6475); max-width: 30ch; }
+.mode-card .mode-best { display: flex; align-items: center; gap: 6px; font-size: 22px; min-height: 30px; }
+.mode-card .mode-ear { position: absolute; top: 10px; right: 12px; font-size: 22px; opacity: .6; padding: 6px; }
+
+/* Klotzkiste: Sterne-Leiste und Stufe */
+.k-stars .star-pile { margin-top: 6px; max-width: 100%; }
+.k-stars .star-pile .sp-small { width: 20px; height: 20px; }
+.k-stars .star-pile .sp-big { width: 34px; height: 34px; }
+.k-meter { display: flex; gap: 4px; margin-top: 6px; }
+.k-meter i { flex: 1; height: 12px; border-radius: 6px; background: #ece3d6; transition: background .25s; }
+.k-meter i.on { background: linear-gradient(#ffe27a, #f5b70a); box-shadow: 0 0 8px #ffd34d; }
+.k-stage-ico { font-size: 26px; }
+.k-fly { position: fixed; width: 44px; height: 44px; z-index: 50; pointer-events: none; transition: transform .75s cubic-bezier(.5,-0.3,.7,1), opacity .2s .65s; filter: drop-shadow(0 2px 6px rgba(255,200,0,.8)); }
+.k-banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%) scale(.6); padding: 10px 20px; border-radius: 18px; background: #fff; color: #2a2c55; font-weight: 900; font-size: 26px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; white-space: nowrap; transition: transform .25s, opacity .25s; }
+.k-banner.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.arcade-over .star-pile { justify-content: center; margin: 4px auto 14px; max-width: 420px; }
+.arcade-over .star-pile .sp-small { width: 34px; height: 34px; }
+.arcade-over .star-pile .sp-big { width: 56px; height: 56px; }
+.arcade-over .k-rec { font-size: 18px; margin: 0 0 12px; opacity: .9; }
+.arcade-over .row { gap: 10px; justify-content: center; }
+.arcade-over .btn:not(.primary) { color: var(--text); }
