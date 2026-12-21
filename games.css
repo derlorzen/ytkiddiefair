@@ -601,3 +601,8 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
 .merk-train.gone { transform: translateX(120vw); opacity: 1; transition: transform 1.5s ease-in; }
 .merk-tunnel { opacity: 0; transform: translateX(40px); transition: opacity .35s, transform .35s; pointer-events: none; }
 .merk-tunnel.on { opacity: 1; transform: none; }
+@media (max-width: 600px) {
+  .merk-tunnel { transform-origin: bottom right; transform: translateX(40px) scale(.6); }
+  .merk-tunnel.on { transform: scale(.6); }
+  .merk-rail.cut { right: 112px; }
+}
