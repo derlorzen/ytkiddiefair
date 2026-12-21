@@ -545,3 +545,46 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
 @keyframes calm-drift { from { transform: translateX(-260px); } to { transform: translateX(calc(100vw + 60px)); } }
 @media (prefers-reduced-motion: reduce) { .calm .calm-cloud, .calm .calm-stars { animation: none; } }
 .calm-x { z-index: 2; } .calm-done { position: relative; z-index: 1; }
+
+/* ---------- Eulen-Wache: Tiere aus Löchern ---------- */
+.eule2 { gap: 8px; }
+.eule2 .eule-top { padding: 6px 14px; }
+.eule2 .eule-owl .ani { width: 70px; height: 70px; }
+.eule2 .eule-owl.call .ani { animation: kk-bob .4s 4; }
+.e-hud { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; color: #fff; font-weight: 800; }
+.e-lives { display: flex; gap: 2px; font-size: 22px; }
+.e-lives i { font-style: normal; filter: grayscale(1) opacity(.3); transition: filter .3s; }
+.e-lives i.on { filter: none; }
+.e-lives.hurt { animation: kk-shake .35s 2; }
+.e-stage { background: rgba(255,255,255,.16); border-radius: 99px; padding: 2px 12px; font-size: 18px; }
+.e-stars { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.92); color: var(--text); border-radius: 16px; padding: 4px 10px; min-height: 36px; }
+.e-stars .k-meter { width: 60px; margin: 0; }
+.e-pile .star-pile { margin: 0; }
+.e-pile .star-pile .sp-small { width: 20px; height: 20px; }
+.e-pile .star-pile .sp-big { width: 30px; height: 30px; }
+.e-board { --cols: 3; flex: 1; width: min(100%, 760px); display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-content: center; gap: clamp(6px, 2vmin, 18px); padding: 4px; }
+.e-hole { position: relative; aspect-ratio: 1 / .95; max-height: 30vh; border: 0; background: none; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.e-board[data-n="3"] .e-hole { max-height: 38vh; }
+.e-hole:focus-visible { outline: 4px solid #ffd34d; outline-offset: 2px; border-radius: 24px; }
+.e-mound { position: absolute; left: 4%; right: 4%; bottom: 2%; height: 34%; border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  background: radial-gradient(ellipse at 50% 38%, #1a1230 0 42%, #3b2a1d 44%, #6b4a2b 62%, #8a6438 76%, #4e7a35 78%, #3f6a2b 100%);
+  box-shadow: 0 6px 0 rgba(0,0,0,.25); z-index: 2; pointer-events: none; }
+.e-win { position: absolute; left: 12%; right: 12%; bottom: 18%; top: 0; overflow: hidden; z-index: 1; border-radius: 0 0 40% 40%; }
+.e-ani { position: absolute; left: 0; right: 0; bottom: 0; display: grid; place-items: end center; transform: translateY(105%); transition: transform .22s cubic-bezier(.3,1.5,.6,1); }
+.e-hole.up .e-ani { transform: translateY(8%); }
+.e-ani .ani { width: min(100%, 22vh); height: auto; aspect-ratio: 1; filter: drop-shadow(0 4px 4px rgba(0,0,0,.3)); }
+.e-ani .ani.emo { display: grid; place-items: center; border-radius: 50%; background: #fff; font-size: min(15vh, 70px); box-shadow: inset 0 0 0 6px #f0e4cf; }
+.e-hole.hit .e-ani { transform: translateY(8%) scale(1.12); transition: transform .12s; }
+.e-hole.hit .e-ani::after { content: '⭐'; position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: 34px; animation: kk-pop .4s; }
+.e-hole.hit .e-mound { box-shadow: 0 0 0 4px #ffd34d, 0 0 24px #ffd34d; }
+.e-hole.nope .e-ani { animation: kk-shake .3s 2; }
+.e-hole.nope .e-mound { box-shadow: 0 0 0 4px #ff6b6b, 0 0 18px #ff6b6b; }
+.e-hole.missed .e-mound { box-shadow: 0 0 0 4px #ffd34d; animation: kk-bob .3s 2; }
+.eule2 .k-banner { top: 45%; }
+.eule2 .arcade-over { z-index: 4; border-radius: 24px; }
+@media (max-width: 600px) {
+  .eule2 .eule-owl .ani { width: 54px; height: 54px; }
+  .eule2 .eule-rule > span { min-width: 60px; height: 60px; }
+}
+.e-board[data-n="3"] .e-hole:nth-child(3):last-child { grid-column: 1 / -1; justify-self: center; width: 50%; }
+@media (min-width: 521px) { .e-board[data-n="3"] .e-hole:nth-child(3):last-child { grid-column: auto; width: auto; } }

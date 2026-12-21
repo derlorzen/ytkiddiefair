@@ -166,7 +166,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
 | 🧱 **Klotzkiste** | Endlos-Spiel: fallende Klötze drehen und Reihen füllen. Zwei Startarten (kleine Klötze aus drei Steinen, später kommen große dazu; oder gleich alle großen). Mit jeder Stufe wird es schneller. Für volle Reihen, mehrere Reihen auf einmal und Edelsteine gibt es Sterne, die als Bilder gezeigt werden (10 kleine = 1 großer Stern, 100 = Pokal) und sich auf einem Sternenkonto sammeln. | endlos |
 | 🧭 **Bruno der Forscher** | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
-| 🦉 **Eulen-Wache** | Impulskontrolle: nur beim richtigen Bild tippen, bei anderen warten; Regelwechsel, Ampel (erst bei Grün) | 30 |
+| 🦉 **Eulen-Wache** | Aufmerksamkeit und Impulskontrolle: Nachts schauen Tiere aus Löchern, das gesuchte schnell antippen, die anderen in Ruhe lassen. Mit der Zeit mehr Löcher, mehr Tiere gleichzeitig, neue Tiere, Regelwechsel und „alle, die fliegen/schwimmen“. 5 Herzen, Sterne wie in der Klotzkiste. Zwei Startarten (Anfang / Eulen-Profi) | endlos |
 | 🚂 **Merk-Zug** | Arbeitsgedächtnis: Tiere im Zug merken – vorwärts, fehlendes Tier, nach Wagenfarbe, rückwärts; Länge passt sich an | 30 |
 | 🕵️ **Logik-Detektiv** | Schlussfolgern: Bild-Hinweise anhören und Tiere in Häuser setzen (genau eine Lösung) | 32 |
 
