@@ -1,4 +1,4 @@
-/* Bruno der T-Rex – ein Jump-'n'-Run im Stil der 90er: 3 Leben, Extraleben, Checkpoint, GAME OVER.
+/* Bruno der Forscher – ein Jump-'n'-Run im Stil der 90er: 3 Leben, Extraleben, Checkpoint, GAME OVER.
  * Die Level entstehen aus festen Bausteinen mit festem Zufallsstartwert (jedes Level sieht immer gleich aus)
  * und sind so gebaut, dass jeder Sprung mit Brunos Sprungkraft machbar ist. */
 'use strict';
@@ -8,22 +8,129 @@
   const STEP = 1 / 60;
   const G = 0.022, JUMP = 0.43, MAXV = 0.105, FALL = 0.38;
   const SOLID = new Set(['#', '=', '?', 'B']);
-  const PER_LIFE = 25;                // so viele Keulen geben ein Extraleben
+  const PER_LIFE = 25;                // so viele Knochen geben ein Extraleben
 
   const THEMES = [
-    { name: 'Dino-Wiese', emoji: '🌼', sky: ['#8fd3ff', '#d9f3ff'], dirt: '#8a5a33', top: '#5cc84d', hill: '#9fe08a', liquid: '#3aa0e8', enemies: ['snail'] },
-    { name: 'Farnwald', emoji: '🌳', sky: ['#9fdcc0', '#e3f7ea'], dirt: '#6e4a2c', top: '#3f9e4a', hill: '#6fbf73', liquid: '#3aa0e8', enemies: ['snail', 'bug'] },
-    { name: 'Muschelstrand', emoji: '🏝️', sky: ['#7fc8ff', '#fff2cf'], dirt: '#d9b26f', top: '#f1d48a', hill: '#ffe3a3', liquid: '#2b8fd6', enemies: ['crab', 'snail'] },
-    { name: 'Feuerberg', emoji: '🌋', sky: ['#ffb38a', '#ffe1c2'], dirt: '#5b4250', top: '#8c6a7a', hill: '#c49aa3', liquid: '#ff6a2b', enemies: ['hedgehog', 'crab', 'snail'] },
+    { name: 'Dino-Wiese', emoji: '🌼', sky: ['#8fd3ff', '#d9f3ff'], dirt: '#8a5a33', top: '#5cc84d', hill: '#9fe08a', liquid: '#3aa0e8', enemies: ['bronto'] },
+    { name: 'Farnwald', emoji: '🌳', sky: ['#9fdcc0', '#e3f7ea'], dirt: '#6e4a2c', top: '#3f9e4a', hill: '#6fbf73', liquid: '#3aa0e8', enemies: ['bronto', 'raptor'] },
+    { name: 'Muschelstrand', emoji: '🏝️', sky: ['#7fc8ff', '#fff2cf'], dirt: '#d9b26f', top: '#f1d48a', hill: '#ffe3a3', liquid: '#2b8fd6', enemies: ['trike', 'bronto'] },
+    { name: 'Feuerberg', emoji: '🌋', sky: ['#ffb38a', '#ffe1c2'], dirt: '#5b4250', top: '#8c6a7a', hill: '#c49aa3', liquid: '#ff6a2b', enemies: ['stego', 'trike', 'raptor'] },
   ];
   const EN = {
-    snail: { e: '🐌', speed: 0.018, ledge: true, stomp: true },
-    bug: { e: '🐞', speed: 0.035, ledge: false, stomp: true },
-    crab: { e: '🦀', speed: 0.04, ledge: false, stomp: true },
-    hedgehog: { e: '🦔', speed: 0.022, ledge: true, stomp: false },
-    bee: { e: '🐝', speed: 0.02, fly: true, stomp: true },
+    bronto: { name: 'Mini-Bronto', col: '#7cc46a', speed: 0.018, ledge: true, stomp: true },
+    raptor: { name: 'Flitz-Raptor', col: '#f08c3a', speed: 0.04, ledge: false, stomp: true },
+    trike: { name: 'Drei-Horn', col: '#6a9be0', speed: 0.03, ledge: false, stomp: true },
+    stego: { name: 'Stachel-Dino', col: '#b07ad6', speed: 0.022, ledge: true, stomp: false },
+    ptero: { name: 'Flugsaurier', col: '#e06a7a', speed: 0.02, fly: true, stomp: true },
   };
   const LEVELS_PER_WORLD = 8;
+
+
+  /* ---------- Selbst gezeichnete Figuren (Bruno der Forscher und die Dinos) ---------- */
+  const ART = {
+    paint(c, S, spec) {
+      const [kind, arg] = spec.split(':');
+      c.save(); c.scale(S, S); c.lineCap = 'round'; c.lineJoin = 'round';
+      if (kind === 'explorer') this.explorer(c, arg); else this.dino(c, kind, Number(arg) || 0);
+      c.restore();
+    },
+    ell(c, x, y, rx, ry, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); },
+    tri(c, pts, col) { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]); c.closePath(); c.fill(); },
+    line(c, x1, y1, x2, y2, w, col) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); },
+    eye(c, x, y, r = 0.035) { this.ell(c, x, y, r, r, '#fff'); this.ell(c, x + r * 0.3, y, r * 0.55, r * 0.55, '#222'); },
+
+    /** Bruno: Tropenhelm, Hemd, Rucksack, Lupe – schaut nach rechts. pose: 0–3 Laufen, idle, air */
+    explorer(c, pose) {
+      const run = pose === 'idle' ? 0 : pose === 'air' ? 1 : Number(pose);
+      const a = pose === 'idle' ? 0 : pose === 'air' ? 0.1 : [0.11, 0.04, -0.11, -0.04][run];
+      // Beine
+      this.line(c, 0.48, 0.68, 0.48 + a, pose === 'air' ? 0.84 : 0.9, 0.09, '#5b4632');
+      this.line(c, 0.5, 0.68, 0.5 - a, 0.9, 0.09, '#6b5440');
+      this.ell(c, 0.5 + a + 0.03, 0.91, 0.06, 0.03, '#3b2a1d'); this.ell(c, 0.52 - a + 0.03, 0.91, 0.06, 0.03, '#3b2a1d');
+      // Rucksack
+      c.fillStyle = '#8a5a2b'; c.beginPath(); c.roundRect(0.27, 0.4, 0.15, 0.25, 0.04); c.fill();
+      c.fillStyle = '#6e4420'; c.fillRect(0.29, 0.5, 0.11, 0.03);
+      // Körper (Hemd mit Taschen und Gürtel)
+      c.fillStyle = '#d9b56b'; c.beginPath(); c.roundRect(0.37, 0.4, 0.25, 0.31, 0.07); c.fill();
+      c.fillStyle = '#5b4632'; c.fillRect(0.37, 0.62, 0.25, 0.04);
+      c.fillStyle = '#c49c4f'; c.fillRect(0.52, 0.47, 0.06, 0.05);
+      // Arm mit Lupe
+      const ax = pose === 'air' ? 0.7 : 0.62 - a * 0.8, ay = pose === 'air' ? 0.36 : 0.6;
+      this.line(c, 0.5, 0.46, ax, ay, 0.075, '#d9b56b');
+      this.ell(c, ax, ay, 0.04, 0.04, '#f2c39b');
+      this.line(c, ax + 0.02, ay - 0.01, ax + 0.08, ay - 0.06, 0.025, '#6e4420');
+      c.strokeStyle = '#555'; c.lineWidth = 0.022; c.beginPath(); c.arc(ax + 0.11, ay - 0.09, 0.045, 0, Math.PI * 2); c.stroke();
+      this.ell(c, ax + 0.11, ay - 0.09, 0.035, 0.035, 'rgba(170,220,255,.6)');
+      // Kopf
+      this.ell(c, 0.52, 0.29, 0.13, 0.13, '#f2c39b');
+      this.ell(c, 0.6, 0.27, 0.02, 0.025, '#2a1d14');
+      c.strokeStyle = '#a0522d'; c.lineWidth = 0.018; c.beginPath(); c.arc(0.58, 0.33, 0.04, 0.2, 1.6); c.stroke();
+      this.ell(c, 0.47, 0.32, 0.025, 0.02, 'rgba(255,120,120,.35)');
+      // Tropenhelm
+      this.ell(c, 0.5, 0.2, 0.235, 0.04, '#d8c690');
+      c.fillStyle = '#efe2b8'; c.beginPath(); c.ellipse(0.5, 0.19, 0.16, 0.13, 0, Math.PI, 0); c.fill();
+      c.fillStyle = '#8a5a2b'; c.fillRect(0.34, 0.16, 0.32, 0.03);
+      this.ell(c, 0.5, 0.06, 0.03, 0.02, '#d8c690');
+    },
+
+    /** Dinos schauen nach rechts. ph: Lauf- oder Flügelphase */
+    dino(c, kind, ph) {
+      const col = EN[kind].col, dark = 'rgba(0,0,0,.22)', light = 'rgba(255,255,255,.32)';
+      if (kind === 'ptero') {
+        const f = [-0.2, 0.02, 0.18][ph];
+        this.tri(c, [0.42, 0.5, 0.58, 0.5, 0.06, 0.42 + f], col);
+        this.tri(c, [0.42, 0.5, 0.6, 0.52, 0.94, 0.42 + f], col);
+        this.tri(c, [0.42, 0.5, 0.58, 0.5, 0.06, 0.42 + f], dark);
+        this.ell(c, 0.5, 0.53, 0.13, 0.08, col);
+        this.ell(c, 0.5, 0.56, 0.08, 0.04, light);
+        this.ell(c, 0.66, 0.44, 0.08, 0.06, col);
+        this.tri(c, [0.6, 0.41, 0.48, 0.3, 0.64, 0.38], col);            // Kamm
+        this.tri(c, [0.72, 0.42, 0.9, 0.46, 0.72, 0.48], '#f6c560');      // Schnabel
+        this.eye(c, 0.68, 0.42, 0.028);
+        this.line(c, 0.45, 0.6, 0.43, 0.68, 0.025, '#f6c560'); this.line(c, 0.55, 0.6, 0.57, 0.68, 0.025, '#f6c560');
+        return;
+      }
+      const a = ph ? 0.05 : -0.05;
+      const raptor = kind === 'raptor';
+      const by = raptor ? 0.56 : 0.63;
+      // Schwanz
+      this.tri(c, [0.34, by - 0.07, 0.34, by + 0.08, 0.02, by - (raptor ? 0.1 : 0.02)], col);
+      if (kind === 'stego') { this.tri(c, [0.06, by - 0.04, 0.02, by - 0.14, 0.1, by - 0.05], '#f6c560'); this.tri(c, [0.13, by - 0.03, 0.11, by - 0.14, 0.18, by - 0.04], '#f6c560'); }
+      // Beine (hinten dunkler)
+      const legTop = by + 0.06, legLen = raptor ? 0.34 : 0.26;
+      this.line(c, 0.42 - a, legTop, 0.42 - a * 2, legTop + legLen, 0.09, col); this.line(c, 0.42 - a, legTop, 0.42 - a * 2, legTop + legLen, 0.09, dark);
+      // Rückenplatten
+      if (kind === 'stego') for (let k = 0; k < 4; k++) { const x = 0.32 + k * 0.1; this.tri(c, [x - 0.05, by - 0.08, x, by - 0.27 + Math.abs(k - 1.5) * 0.04, x + 0.05, by - 0.08], k % 2 ? '#ff9f43' : '#ff6b4a'); }
+      // Körper
+      this.ell(c, 0.48, by, raptor ? 0.17 : 0.2, raptor ? 0.11 : 0.15, col);
+      this.ell(c, 0.5, by + (raptor ? 0.04 : 0.06), raptor ? 0.1 : 0.13, raptor ? 0.04 : 0.06, light);
+      if (raptor) for (let k = 0; k < 3; k++) this.line(c, 0.4 + k * 0.07, by - 0.09, 0.43 + k * 0.07, by - 0.03, 0.025, dark);
+      if (kind === 'bronto' || kind === 'trike') { this.ell(c, 0.42, by - 0.06, 0.03, 0.025, dark); this.ell(c, 0.53, by - 0.09, 0.025, 0.02, dark); }
+      this.line(c, 0.56 + a, legTop, 0.56 + a * 2, legTop + legLen, 0.09, col);
+      // Köpfe
+      if (kind === 'bronto') {
+        this.line(c, 0.6, by - 0.05, 0.78, 0.26, 0.11, col);
+        this.ell(c, 0.83, 0.24, 0.1, 0.07, col);
+        this.eye(c, 0.85, 0.21); c.strokeStyle = '#333'; c.lineWidth = 0.015; c.beginPath(); c.arc(0.86, 0.25, 0.04, 0.3, 1.3); c.stroke();
+      } else if (raptor) {
+        this.line(c, 0.6, by - 0.04, 0.7, by - 0.14, 0.08, col);
+        this.ell(c, 0.77, by - 0.16, 0.13, 0.075, col);
+        this.tri(c, [0.74, by - 0.11, 0.9, by - 0.12, 0.76, by - 0.08], '#fff');   // Zähnchen-Lächeln
+        this.eye(c, 0.78, by - 0.19, 0.03);
+        this.line(c, 0.6, by + 0.01, 0.68, by + 0.05, 0.035, col);                   // Ärmchen
+      } else if (kind === 'trike') {
+        this.ell(c, 0.67, by - 0.07, 0.13, 0.14, '#4b7bc4');                         // Nackenschild
+        this.ell(c, 0.76, by + 0.0, 0.13, 0.1, col);
+        this.tri(c, [0.74, by - 0.08, 0.98, by - 0.16, 0.78, by - 0.03], '#fff6e0');   // Hörner
+        this.tri(c, [0.84, by - 0.01, 0.98, by - 0.03, 0.86, by + 0.03], '#fff6e0');
+        this.tri(c, [0.86, by + 0.02, 0.96, by + 0.06, 0.86, by + 0.08], '#f6c560');   // Schnabel
+        this.eye(c, 0.78, by - 0.03, 0.03);
+      } else {                                                                       // Stegosaurus
+        this.ell(c, 0.72, by + 0.06, 0.1, 0.065, col);
+        this.eye(c, 0.75, by + 0.04, 0.026);
+      }
+    },
+  };
 
   /* ---------- Levelbau ---------- */
   function genLevel(li) {
@@ -92,7 +199,7 @@
       },
       bee: () => {
         const s = x; flat(7);
-        ents.push({ type: 'bee', x: s + 3, y: top() - 3, sx: s + 3, sy: top() - 3 });
+        ents.push({ type: 'ptero', x: s + 3, y: top() - 3, sx: s + 3, sy: top() - 3 });
       },
       pillars: () => {
         const hh = Math.min(7, h + 1);
@@ -138,7 +245,7 @@
       for (let y = H - (gh[cx] || 0); y < H; y++) map[y][cx] = '#';
       for (const [y, c] of Object.entries(tiles[cx] || {})) if (y >= 0 && y < H && map[y][cx] === ' ') map[y][cx] = c;
     }
-    // Keulen nicht in Blöcken
+    // Knochen nicht in Blöcken
     const m2 = meat.filter(([mx, my]) => my >= 0 && my < H && map[my][mx] === ' ');
     return { li, w, d, th, map, width, ents, meat: m2, movers, blocks, cp, goal };
   }
@@ -164,7 +271,7 @@
     let state = 'play';               // play | dying | over | goal
     let stateT = 0, cpOn = false, shield = false, inv = 0;
     const meat = LV.meat.map(([x, y]) => ({ x, y, taken: false }));
-    const items = [];                 // Schutz-Eier aus ?-Blöcken
+    const items = [];                 // Schutzhelme aus ?-Blöcken
     const pops = [];                  // kleine Anzeigen (+1)
     let ents = [];
     const movers = LV.movers.map((m) => ({ ...m }));
@@ -187,7 +294,7 @@
     }
     function hud() {
       hudL.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
-      hudM.textContent = `🍖 ${got} / ${meatTotal}`;
+      hudM.textContent = `🦴 ${got} / ${meatTotal}`;
       hudC.textContent = cpOn ? '🚩 Checkpoint' : '';
     }
 
@@ -223,7 +330,7 @@
       map[ty][tx] = 'B';
       const kind = LV.blocks[tx + ',' + ty];
       if (kind === 'egg') { items.push({ x: tx + 0.1, y: ty - 0.9, t: 0 }); sfx('up'); }
-      else { addMeat(); pops.push({ x: tx + 0.5, y: ty - 0.3, t: 0, e: '🍖' }); }
+      else { addMeat(); pops.push({ x: tx + 0.5, y: ty - 0.3, t: 0, e: '🦴' }); }
       // Gegner auf dem Block werden umgeworfen
       ents.forEach((e) => { if (e.alive && Math.abs(e.x + e.w / 2 - (tx + 0.5)) < 0.9 && Math.abs(e.y + e.h - ty) < 0.2) kill(e); });
     }
@@ -237,7 +344,7 @@
 
     function hurt() {
       if (inv > 0 || state !== 'play') return;
-      if (shield) { shield = false; inv = 100; sfx('hurt'); api.say('Puh, das Ei hat dich geschützt!'); return; }
+      if (shield) { shield = false; inv = 100; sfx('hurt'); api.say('Puh, der Helm hat dich geschützt!'); return; }
       die();
     }
     function die() {
@@ -287,11 +394,11 @@
       for (let tx = Math.floor(P.x); tx <= Math.floor(P.x + P.w); tx++) {
         if (tile(tx, sy) === '^' && P.y + P.h > sy + 0.45 && P.x + P.w > tx + 0.15 && P.x < tx + 0.85) { hurt(); break; }
       }
-      // Keulen & Eier
+      // Knochen & Helme
       for (const m of meat) if (!m.taken && overlap(P, { x: m.x + 0.2, y: m.y + 0.2, w: 0.6, h: 0.6 })) { m.taken = true; addMeat(); }
       for (const it of items) {
         it.t++;
-        if (!it.taken && overlap(P, { x: it.x, y: it.y, w: 0.8, h: 0.8 })) { it.taken = true; shield = true; sfx('up'); api.say('Ein Schutz-Ei! Jetzt hält Bruno einen Treffer aus.'); }
+        if (!it.taken && overlap(P, { x: it.x, y: it.y, w: 0.8, h: 0.8 })) { it.taken = true; shield = true; sfx('up'); api.say('Ein Schutzhelm! Jetzt hält Bruno einen Zusammenstoß aus.'); }
       }
       // Checkpoint
       if (LV.cp && !cpOn && P.x > LV.cp.x - 0.2) { cpOn = true; sfx('good'); api.say('Checkpoint!'); hud(); }
@@ -300,7 +407,7 @@
         state = 'goal'; stateT = 0; sfx('win');
         const share = meatTotal ? got / meatTotal : 1;
         const stars = 1 + (share >= 0.8 ? 1 : 0) + (deaths === 0 ? 1 : 0);
-        api.say(stars === 3 ? 'Geschafft! Alles gesammelt und kein Leben verloren!' : 'Bruno ist am Nest!');
+        api.say(stars === 3 ? 'Geschafft! Alles gesammelt und kein Leben verloren!' : 'Bruno ist am Forscherzelt!');
         setTimeout(() => { if (!dead) api.win(stars); }, 1300);
         return;
       }
@@ -335,7 +442,7 @@
 
     function gameOver() {
       state = 'over'; sfx('over');
-      over.querySelector('p').textContent = `Bruno hat keine Leben mehr. Du hattest ${got} von ${meatTotal} Keulen.`;
+      over.querySelector('p').textContent = `Bruno hat keine Leben mehr. Du hattest ${got} von ${meatTotal} Knochen.`;
       over.hidden = false;
       api.say('Game Over! Bruno hat keine Leben mehr. Probier es nochmal!');
       setTimeout(() => over.querySelector('button').focus(), 30);
@@ -348,10 +455,14 @@
       let c = sprites.get(key);
       if (!c) {
         c = document.createElement('canvas'); c.width = c.height = Math.ceil(px * 1.25);
-        const x = c.getContext('2d'); x.font = `${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-        x.textAlign = 'center'; x.textBaseline = 'middle';
+        const x = c.getContext('2d');
         if (flip) { x.translate(c.width, 0); x.scale(-1, 1); }
-        x.fillText(e, c.width / 2, c.height / 2 + px * 0.06);
+        if (e.startsWith('@')) ART.paint(x, c.width, e.slice(1));
+        else {
+          x.font = `${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+          x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillText(e, c.width / 2, c.height / 2 + px * 0.06);
+        }
         sprites.set(key, c);
       }
       return c;
@@ -412,23 +523,25 @@
       });
       // Checkpoint & Ziel
       if (LV.cp) drawSprite(cpOn ? '🚩' : '🏳️', LV.cp.x + 0.5, LV.cp.y - 0.55, 1);
-      drawSprite('🪺', LV.goal.x + 0.5, LV.goal.y - 0.5, 1.3);
+      drawSprite('⛺', LV.goal.x + 0.5, LV.goal.y - 0.6, 1.5);
       drawSprite('🏁', LV.goal.x + 1.7, LV.goal.y - 1.6, 1.1);
-      // Keulen
-      for (const m of meat) if (!m.taken) drawSprite('🍖', m.x + 0.5, m.y + 0.5 + Math.sin((frame + m.x * 9) / 14) * 0.06, 0.8);
-      for (const it of items) if (!it.taken) drawSprite('🥚', it.x + 0.4, it.y + 0.4 + Math.sin(it.t / 10) * 0.06, 0.85);
+      // Knochen
+      for (const m of meat) if (!m.taken) drawSprite('🦴', m.x + 0.5, m.y + 0.5 + Math.sin((frame + m.x * 9) / 14) * 0.06, 0.8);
+      for (const it of items) if (!it.taken) drawSprite('⛑️', it.x + 0.4, it.y + 0.4 + Math.sin(it.t / 10) * 0.06, 0.85);
       // Gegner
       for (const e of ents) {
         if (!e.alive && e.squash <= 0) continue;
         if (Math.abs(e.x - cam) > cw / T + 3 && e.x < cam - 3) continue;
         const def = EN[e.type];
-        drawSprite(def.e, e.x + e.w / 2, e.y + e.h / 2 + (e.alive ? 0 : 0.3), 0.95, !def.fly && e.dir > 0, e.alive ? 1 : 0.35);
+        const ph = def.fly ? Math.floor(frame / 7) % 3 : e.alive && e.ground !== false ? Math.floor(frame / 9) % 2 : 0;
+        drawSprite(`@${e.type}:${ph}`, e.x + e.w / 2, e.y + e.h / 2 - 0.08 + (e.alive ? 0 : 0.3), 1.05, def.fly ? false : e.dir < 0, e.alive ? 1 : 0.35);
       }
       // Bruno
       if (!(inv > 0 && state === 'play' && Math.floor(frame / 4) % 2)) {
         const run = P.ground && Math.abs(P.vx) > 0.02 ? Math.abs(Math.sin(frame / 4)) * 0.08 : 0;
         if (shield) { g.fillStyle = 'rgba(255,240,160,.45)'; g.beginPath(); g.arc((P.x + P.w / 2 - cam) * T, (P.y + P.h / 2) * T, T * 0.85, 0, 7); g.fill(); }
-        drawSprite('🦖', P.x + P.w / 2, P.y + P.h / 2 - 0.08 - run, 1.15, P.face > 0);
+        const pose = !P.ground ? 'air' : Math.abs(P.vx) > 0.02 ? Math.floor(frame / 6) % 4 : 'idle';
+        drawSprite(`@explorer:${pose}`, P.x + P.w / 2, P.y + P.h / 2 - 0.12 - run * 0.5, 1.2, P.face < 0);
       }
       // Anzeigen
       g.textAlign = 'center'; g.font = `900 ${Math.round(T * 0.55)}px sans-serif`;
@@ -481,9 +594,9 @@
     const ro = new ResizeObserver(fit); ro.observe(stage);
     fit(); spawnAt(); hud();
     raf = requestAnimationFrame(loop);
-    const intro = `${th.name}, Level ${LV.d + 1}. Lauf mit Bruno zum Nest! Sammle die Keulen und spring auf die Tiere.` + (th.enemies.includes('hedgehog') ? ' Aber Vorsicht: Igel pieksen!' : '');
+    const intro = `${th.name}, Level ${LV.d + 1}. Lauf mit Bruno zum Forscherzelt! Sammle die Dino-Knochen und spring auf die Dinos.` + (th.enemies.includes('stego') ? ' Aber Vorsicht: Auf den lila Stachel-Dino darfst du nicht springen!' : '');
     api.say(intro);
-    api.setHint('⭐ Nest erreicht · ⭐ fast alle 🍖 · ⭐ kein Leben verloren');
+    api.setHint('⭐ Zelt erreicht · ⭐ fast alle 🦴 · ⭐ kein Leben verloren');
 
     return {
       destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true); },
@@ -494,12 +607,12 @@
   }
 
   GameKit.register({
-    id: 'bruno', title: 'Bruno der T-Rex', emoji: '🦖', color: '#2ec4b6', learning: false,
-    short: 'Laufen, springen, sammeln – mit 3 Leben wie früher',
-    about: 'Lauf und spring mit Bruno durch vier Welten. Du hast drei Leben. Sammle Keulen für Extraleben!',
+    id: 'bruno', title: 'Bruno der Forscher', emoji: '🧭', color: '#2ec4b6', learning: false,
+    short: 'Durchs Dino-Land springen – mit 3 Leben wie früher',
+    about: 'Bruno erforscht das Dino-Land. Lauf und spring durch vier Welten, du hast drei Leben. Sammle Dino-Knochen für Extraleben!',
     worlds: THEMES.map((t, k) => ({ name: t.name, emoji: t.emoji, levels: LEVELS_PER_WORLD,
-      desc: ['Erste Sprünge über Löcher und Schnecken.', 'Marienkäfer, Bienen und Baumstümpfe.', 'Wackelige Flöße übers Meer und flinke Krebse.', 'Lava, Stacheln und pieksige Igel – nur für Profis!'][k] })),
+      desc: ['Erste Sprünge über Löcher und gemütliche Mini-Brontos.', 'Flinke Raptoren und Flugsaurier im Farnwald.', 'Wackelige Flöße übers Meer und Drei-Horn-Dinos.', 'Lava, Stacheln und der Stachel-Dino – nur für Profis!'][k] })),
     play,
-    _gen: genLevel,
+    _gen: genLevel, _art: ART,
   });
 })();

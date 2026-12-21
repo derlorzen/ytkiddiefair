@@ -160,7 +160,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | 🔢 **Zahlenzauber** | Zählen, Plus und Minus bis 20, Zahlenhäuser, Rechenpyramiden, Waage, Geld, Teilen | 40 |
 | 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
 | 🧱 **Klotzkiste** | Fallende Klötze drehen und Reihen füllen, Edelsteine befreien, mit wenigen Klötzen auskommen | 32 |
-| 🦖 **Bruno der T-Rex** | Jump 'n' Run in vier Welten mit 3 Leben, Extraleben, Checkpoint und echtem Game Over | 32 |
+| 🧭 **Bruno der Forscher** | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
 
 - Aufgaben werden vorgelesen (🗣️ wiederholt). Im Browser per Web-Sprachausgabe, in der Android-App ab Version 1.2 über die Sprachausgabe des Geräts.
 - Gegen „Sucht“: Jedes Level hat ein klares Ende, Sterne gibt es nur durch Können (keine Zufallsbelohnungen), nach drei geschafften Leveln schlägt das Spiel eine Pause vor.
