@@ -1,6 +1,6 @@
 /* Service Worker: App offline startbar machen, Vorschaubilder zwischenspeichern. */
-const VERSION = 'kk-v8';
-const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'vendor/pocketbase.umd.js', 'js/core.js', 'js/youtube.js', 'js/kid.js', 'js/sync.js', 'js/native.js', 'js/live.js', 'js/suggestions.js', 'js/parent.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'kk-v9';
+const SHELL = ['./', 'index.html', 'styles.css', 'games.css', 'config.js', 'vendor/pocketbase.umd.js', 'js/core.js', 'js/youtube.js', 'js/kid.js', 'js/sync.js', 'js/native.js', 'js/live.js', 'js/suggestions.js', 'js/parent.js', 'js/games/kit.js', 'js/games/robo.js', 'js/games/zahlen.js', 'js/games/buchstaben.js', 'js/games/klotz.js', 'js/games/bruno.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 const THUMBS = 'kk-thumbs';
 
 self.addEventListener('install', (e) => {

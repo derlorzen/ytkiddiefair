@@ -67,6 +67,8 @@ const Live = {
       st.playing = !!(window.YT && YT.PlayerState && playerState === YT.PlayerState.PLAYING);
       st.since = playingNow.since || null;
     }
+    const gm = window.GameKit && GameKit.status();
+    if (gm) st.game = gm;
     st.call = Call.role === 'kid' && !!Call.pc;
     st.caps = { app: !!(window.Native && Native.available), tv: document.documentElement.classList.contains('tv') };
     return st;
@@ -234,8 +236,11 @@ const Live = {
         what = `<span class="live-video"><img src="${thumbUrl(st.video.id, 'default')}" alt="">
           <span><b>${st.playing ? '▶️' : '⏸️'} ${esc(st.video.title || 'Video')}</b>
           <small>${st.video.src ? esc(st.video.src) + ' · ' : ''}${st.playing ? 'läuft' : 'pausiert'}${mins ? ' · seit ' + mins + ' Min' : ''}</small></span></span>`;
+      } else if (st.screen === 'game' && st.game) {
+        what = `<span class="live-video"><span class="hist-emoji">${esc(st.game.emoji || '🎮')}</span>
+          <span><b>${esc(st.game.title)}</b><small>${st.game.level ? 'spielt Level ' + st.game.level : 'wählt ein Level'}</small></span></span>`;
       } else {
-        what = { home: '🏠 Startseite – sucht ein Video aus', tasks: '⭐ Aufgaben', album: '📒 Sticker-Album', bedtime: '😴 Schlafenszeit-Bildschirm', parent: '🔓 Elternbereich ist offen', setup: 'Einrichtung', account: 'Kontoeinstellungen' }[st.screen] || '–';
+        what = { games: '🎮 Spiele-Übersicht', home: '🏠 Startseite – sucht ein Video aus', tasks: '⭐ Aufgaben', album: '📒 Sticker-Album', bedtime: '😴 Schlafenszeit-Bildschirm', parent: '🔓 Elternbereich ist offen', setup: 'Einrichtung', account: 'Kontoeinstellungen' }[st.screen] || '–';
       }
       const inCall = Call.peer === d.device && Call.pc;
       return `<div class="live-dev ${online ? 'on' : ''}" data-dev="${esc(d.device)}">
@@ -268,7 +273,7 @@ const Live = {
       const sum = rows.reduce((a, r) => a + r.seconds, 0);
       const list = rows.length ? rows.map((r) => `<div class="hist">
           <span class="hist-time">${fmtTime(r.started)}</span>
-          <img src="${thumbUrl(r.video, 'default')}" alt="" loading="lazy">
+          ${String(r.video).startsWith('game:') ? `<span class="hist-emoji">${esc((GameKit.get(r.video.slice(5)) || {}).emoji || '🎮')}</span>` : `<img src="${thumbUrl(r.video, 'default')}" alt="" loading="lazy">`}
           <span class="hist-info"><b>${esc(r.title || r.video)}</b><small>${r.src ? esc(r.src) + ' · ' : ''}${fmtDur(r.seconds)}${multi ? ' · ' + esc(this.nameOf(r.device)) : ''}</small></span>
         </div>`).join('') : '<p class="hint">An diesem Tag wurde nichts angesehen.</p>';
       $('#history-panel').innerHTML = `<h2>🕘 Verlauf</h2>

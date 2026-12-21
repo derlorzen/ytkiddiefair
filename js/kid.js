@@ -13,6 +13,7 @@ function tileHtml(v) {
 }
 
 function renderHome() {
+  $('#btn-open-games').hidden = !settings.gamesEnabled || !window.GameKit || !GameKit.enabledGames().length;
   const enabled = settings.sources.filter((s) => s.enabled !== false);
   const groups = enabled.filter((s) => s.type !== 'video');
   const hasSingles = enabled.some((s) => s.type === 'video');
@@ -194,7 +195,7 @@ setInterval(() => {
     }
     updateTimers();
   }
-  const kidScreens = ['home', 'player', 'tasks', 'album'];
+  const kidScreens = ['home', 'player', 'tasks', 'album', 'games', 'game'];
   if (settings.pinHash && !inAllowedWindow() && kidScreens.includes(screen)) show('bedtime');
   if (screen === 'bedtime' && inAllowedWindow()) goHome();
 }, 1000);

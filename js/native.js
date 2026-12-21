@@ -3,7 +3,7 @@
 'use strict';
 
 /** Aktuelle Android-App unter /kinderkino-<Version>.apk (downloads/). Bei neuer APK hier anpassen. */
-const APK_VERSION = '1.1';
+const APK_VERSION = '1.2';
 
 const Native = (() => {
   const ch = window.KinderkinoApp;       // moderne WebView: nur für unsere eigene Adresse freigegeben
@@ -69,6 +69,8 @@ window.kkHandleBack = function () {
   switch (screen) {
     case 'player': case 'tasks': case 'bedtime': goHome(); return screen !== 'bedtime';
     case 'album': show('tasks'); return true;
+    case 'games': goHome(); return true;
+    case 'game': GameKit.back(); return true;
     case 'account': $('#account-back').click(); return true;
     case 'parent':
       if (device.role === 'parent' && Sync.loggedIn) return false;
@@ -139,6 +141,7 @@ document.addEventListener('keydown', (e) => {
   const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
   const dir = map[e.key];
   if (!dir) return;
+  if (e.defaultPrevented) return; // ein Spiel hat die Taste schon verwendet
   const t = e.target;
   // In Textfeldern links/rechts zum Bearbeiten lassen
   if (t && /INPUT|TEXTAREA/.test(t.tagName) && (dir === 'left' || dir === 'right') && t.type !== 'checkbox' && t.type !== 'radio') return;
@@ -153,6 +156,7 @@ function tvAutoFocus() {
     const pick = screen === 'player' ? $('#btn-playpause')
       : screen === 'home' ? ($('#video-grid .tile') || $('#btn-open-tasks'))
       : screen === 'tasks' ? ($('.task:not(.done)') || $('.task'))
+      : screen === 'games' ? $('.game-card')
       : null;
     const el = pick || visibleFocusables()[0];
     if (el) el.focus({ preventScroll: false });

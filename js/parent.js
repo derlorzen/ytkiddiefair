@@ -112,6 +112,8 @@ function renderParent() {
       <input class="field" style="width:auto" type="time" data-set="allowTo" value="${esc(s.allowTo)}"></div>
   </section>
 
+  ${gamesPanelHtml(s)}
+
   <section class="panel">
     <h2>📺 Erlaubte Kanäle & Videos</h2>
     <p class="hint">YouTube-Link einfügen: Kanal, Playlist oder einzelnes Video. Nur das hier Freigegebene kann dein Kind sehen.</p>
@@ -251,6 +253,26 @@ function accountSummaryHtml() {
     <div class="row"><button class="btn" data-act="sync-now">🔄 Jetzt abgleichen</button><button class="btn danger" data-act="logout">Abmelden</button></div>`;
 }
 
+function gamesPanelHtml(s) {
+  if (!window.GameKit) return '';
+  const off = s.gamesOff || [];
+  const rows = GameKit.games.map((g) => {
+    const st = GameKit.stars(g.id); const done = Object.keys(st).length;
+    return `<div class="row game-row"><label class="switch"><input type="checkbox" data-act="toggle-game" data-game="${g.id}" ${off.includes(g.id) ? '' : 'checked'}>
+      ${g.emoji} <b>${esc(g.title)}</b></label>
+      <small class="hint">${g.learning ? '🧠 Lernspiel · ' : ''}${done} / ${g.total} Level · ⭐ ${GameKit.totalStars(g.id)} / ${g.total * 3}</small></div>`;
+  }).join('');
+  return `<section class="panel">
+    <h2>🎮 Spiele</h2>
+    <p class="hint">Fünf Spiele zum Knobeln, Programmieren, Lesen und Rechnen. Jedes Level hat ein klares Ende, Fortschritt gibt es nur durchs Können,
+      und nach drei geschafften Leveln schlägt das Spiel eine Pause vor. Spielzeit zählt zur Bildschirmzeit.</p>
+    <div class="row"><label class="switch"><input type="checkbox" data-set="gamesEnabled" ${s.gamesEnabled !== false ? 'checked' : ''}> Spiele-Bereich anzeigen</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-set="learnGamesFree" ${s.learnGamesFree ? 'checked' : ''}> Lernspiele (Buchstaben, Zahlen, Robo) zählen nicht zur Zeit</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-set="gameSpeech" ${s.gameSpeech !== false ? 'checked' : ''}> Aufgaben vorlesen</label></div>
+    ${rows}
+  </section>`;
+}
+
 const parentBody = $('#parent-body');
 
 parentBody.addEventListener('change', (e) => {
@@ -270,6 +292,12 @@ parentBody.addEventListener('change', (e) => {
     if (!t) return;
     t[el.dataset.tf] = el.type === 'number' ? Math.max(1, Number(el.value) || 1) : el.value;
     saveSettings();
+    return;
+  }
+  if (el.dataset.act === 'toggle-game') {
+    const id = el.dataset.game; const off = new Set(settings.gamesOff || []);
+    if (el.checked) off.delete(id); else off.add(id);
+    settings.gamesOff = [...off]; saveSettings();
     return;
   }
   if (el.dataset.act === 'toggle-src') {

@@ -57,6 +57,11 @@ class MainActivity : Activity() {
     @Volatile
     var currentMainHost: String = ""
 
+    /** Sprachausgabe für die Spiele, wird beim ersten Gebrauch gestartet. */
+    val speaker: Speaker by lazy { Speaker(this) }
+    private var speakerStarted = false
+    fun speakerInUse() { speakerStarted = true }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         kiosk = Kiosk(this)
@@ -308,6 +313,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         retry?.let { handler.removeCallbacks(it) }
+        if (speakerStarted) speaker.shutdown()
         web.destroy()
         super.onDestroy()
     }

@@ -386,6 +386,7 @@ const Sync = {
     }).catch(() => { this._subscribed = false; });
     pb.collection('usage').subscribe('*', (e) => this.onUsageEvent(e)).catch(() => {});
     if (window.Live) Live.onRealtime(pb);
+    if (window.GameKit) GameKit.onRealtime(pb);
     pb.collection('families').subscribe('*', (e) => {
       if (e.action === 'update' && e.record.updated !== this.settingsStamp) this.applyRemoteSettings(e.record);
     }).catch(() => {});
@@ -409,6 +410,7 @@ const Sync = {
       await this.pushUsage();
       await this.pullUsage();
       if (window.Live) await Live.sync();
+      if (window.GameKit) await GameKit.sync();
       this.markSynced();
       rerender();
     } catch (e) {

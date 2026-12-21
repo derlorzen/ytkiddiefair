@@ -12,7 +12,7 @@ RUN apk add --no-cache ca-certificates unzip wget \
 COPY server/pb_migrations /pb/pb_migrations
 COPY server/pb_hooks /pb/pb_hooks
 COPY server/entrypoint.sh /pb/entrypoint.sh
-COPY index.html styles.css config.js manifest.webmanifest sw.js /pb/pb_public/
+COPY index.html styles.css games.css config.js manifest.webmanifest sw.js /pb/pb_public/
 COPY js /pb/pb_public/js
 COPY vendor /pb/pb_public/vendor
 COPY icons /pb/pb_public/icons

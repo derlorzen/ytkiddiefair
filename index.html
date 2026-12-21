@@ -14,6 +14,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="games.css">
 </head>
 <body>
   <div id="app">
@@ -34,6 +35,7 @@
     <section class="screen" id="screen-home" hidden>
       <header class="topbar">
         <div class="timer" id="home-timer"></div>
+        <button class="star-btn games-btn" id="btn-open-games" aria-label="Spiele">🎮</button>
         <button class="star-btn" id="btn-open-tasks" aria-label="Sterne und Aufgaben">⭐ <span class="star-count">0</span></button>
         <button class="icon-btn parent" id="btn-open-parent" aria-label="Elternbereich">🔒</button>
       </header>
@@ -69,6 +71,44 @@
         <button class="icon-btn" id="btn-playpause" aria-label="Pause">⏸️</button>
         <div class="timer" id="player-timer"></div>
         <button class="icon-btn" id="btn-fullscreen" aria-label="Vollbild">⛶</button>
+      </div>
+    </section>
+
+    <!-- Spiele: Übersicht -->
+    <section class="screen" id="screen-games" hidden>
+      <header class="topbar">
+        <button class="icon-btn" data-go="home" aria-label="Zurück">⬅️</button>
+        <h1 class="topbar-title">🎮 Spiele</h1>
+        <div class="timer"></div>
+      </header>
+      <main class="games-grid" id="games-grid"></main>
+    </section>
+
+    <!-- Spiele: Levelauswahl und Spiel -->
+    <section class="screen" id="screen-game" hidden>
+      <header class="topbar game-top">
+        <button class="icon-btn" id="btn-game-back" aria-label="Zurück">⬅️</button>
+        <h1 class="topbar-title" id="game-title"></h1>
+        <button class="icon-btn" id="btn-game-say" aria-label="Nochmal vorlesen">🗣️</button>
+        <button class="icon-btn" id="btn-game-sfx" aria-label="Töne an/aus">🔊</button>
+        <div class="timer"></div>
+      </header>
+      <p class="game-hint" id="game-hint" hidden></p>
+      <main class="game-stage" id="game-stage"></main>
+      <div class="modal game-win" id="game-win" hidden>
+        <div class="center-card">
+          <div class="win-stars" id="win-stars"></div>
+          <h1 id="win-title"></h1>
+          <p id="win-text"></p>
+          <div class="row win-row">
+            <button class="btn big" id="win-again">🔁 Nochmal</button>
+            <button class="btn big primary" id="win-next">Weiter ▶</button>
+          </div>
+          <div class="row win-row">
+            <button class="btn" id="win-list">📋 Level-Übersicht</button>
+            <button class="btn" id="win-pause">🧃 Pause machen</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -205,6 +245,12 @@
   <script src="js/native.js"></script>
   <script src="js/live.js"></script>
   <script src="js/suggestions.js"></script>
+  <script src="js/games/kit.js"></script>
+  <script src="js/games/robo.js"></script>
+  <script src="js/games/zahlen.js"></script>
+  <script src="js/games/buchstaben.js"></script>
+  <script src="js/games/klotz.js"></script>
+  <script src="js/games/bruno.js"></script>
   <script src="js/parent.js"></script>
 </body>
 </html>

@@ -70,6 +70,12 @@ class Bridge(private val activity: MainActivity) {
             "reload" -> { activity.reload(); true }
             "mediaStatus" -> mediaStatus()
             "mediaPermission" -> { activity.allowMediaPromptUntil = System.currentTimeMillis() + 60_000; mediaStatus() }
+            "speak" -> {
+                activity.speakerInUse(); val sp = activity.speaker
+                if (!sp.available) return error(id, "no tts")
+                sp.speak(args.optString("text"), args.optDouble("rate", 0.92).toFloat()); true
+            }
+            "stopSpeak" -> { activity.speakerInUse(); activity.speaker.stop(); true }
             else -> return error(id, "unknown command")
         }
         return JSONObject().put("id", id).put("ok", true).put("data", data).toString()
@@ -87,6 +93,7 @@ class Bridge(private val activity: MainActivity) {
             .put("defaultHome", k.isDefaultHome)
             .put("sdk", android.os.Build.VERSION.SDK_INT)
             .put("model", android.os.Build.MODEL)
+            .put("tts", true)
     }
 
     private fun mediaStatus(): JSONObject {

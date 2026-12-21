@@ -1,0 +1,432 @@
+/* Kinderkino – Spiele: Übersicht, Levelauswahl, Fortschritt, Sprachausgabe, Töne, Zeitkonto.
+ *
+ * Ein Spiel meldet sich mit GameKit.register({ id, title, emoji, color, learning, about, worlds, play }) an.
+ *   worlds: [{ name, emoji, levels }]        – Anzahl Level je Welt
+ *   play(stage, level, api) → { destroy(), repeat?() }
+ *   api: win(stars 1–3), say(text), sfx(name), setHint(text), restart(), exit()
+ *
+ * Grundsätze gegen „Sucht“: jedes Level hat ein klares Ende, Fortschritt nur durch Können
+ * (keine Zufallsbelohnungen), nach einigen Leveln ein freundlicher Pausen-Vorschlag,
+ * und die Spielzeit zählt zum Tageslimit (Lernspiele auf Wunsch der Eltern nicht). */
+'use strict';
+
+/* ---------- Sprachausgabe ---------- */
+const Speech = {
+  voice: null,
+  pickVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = speechSynthesis.getVoices().filter((v) => /^de(-|_|$)/i.test(v.lang));
+    this.voice = vs.find((v) => /de-DE/i.test(v.lang) && /Google|Anna|Petra|Helena|Katja|Marlene/i.test(v.name)) || vs[0] || null;
+    return this.voice;
+  },
+  say(text, { rate = 0.92 } = {}) {
+    if (!text || settings.gameSpeech === false) return;
+    if (Native.available) {
+      Native.call('speak', { text, rate }).catch(() => this.web(text, rate));
+      return;
+    }
+    this.web(text, rate);
+  },
+  web(text, rate) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'de-DE'; u.rate = rate; u.pitch = 1.05;
+      if (this.voice || this.pickVoice()) u.voice = this.voice;
+      speechSynthesis.speak(u);
+    } catch { /* keine Sprachausgabe */ }
+  },
+  stop() {
+    if (Native.available) Native.call('stopSpeak').catch(() => {});
+    try { speechSynthesis.cancel(); } catch { /* egal */ }
+  },
+};
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => Speech.pickVoice();
+const say = (t, o) => Speech.say(t, o);
+
+/* ---------- Töne (ohne Dateien, per WebAudio) ---------- */
+const Sfx = {
+  ctx: null,
+  on: store.get('kk.sfx', true),
+  tone(freq, dur = 0.12, type = 'sine', when = 0, vol = 0.18) {
+    if (!this.on) return;
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const t = this.ctx.currentTime + when;
+      const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch { /* kein Ton */ }
+  },
+  play(name) {
+    const n = {
+      click: () => this.tone(660, 0.05, 'triangle'),
+      good: () => { this.tone(660, 0.1); this.tone(880, 0.14, 'sine', 0.09); },
+      bad: () => { this.tone(220, 0.18, 'triangle'); },
+      bump: () => this.tone(140, 0.12, 'square', 0, 0.08),
+      coin: () => { this.tone(988, 0.06, 'square', 0, 0.07); this.tone(1319, 0.12, 'square', 0.06, 0.07); },
+      jump: () => this.tone(520, 0.1, 'triangle', 0, 0.1),
+      line: () => [523, 659, 784].forEach((f, i) => this.tone(f, 0.1, 'triangle', i * 0.07)),
+      win: () => [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', i * 0.12)),
+      step: () => this.tone(420, 0.04, 'sine', 0, 0.08),
+      stomp: () => { this.tone(300, 0.06, 'square', 0, 0.09); this.tone(600, 0.08, 'square', 0.05, 0.07); },
+      hurt: () => [440, 330, 220].forEach((f, i) => this.tone(f, 0.12, 'sawtooth', i * 0.09, 0.08)),
+      up: () => [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.09, 'square', i * 0.07, 0.07)),
+      over: () => [392, 370, 349, 330, 262].forEach((f, i) => this.tone(f, i === 4 ? 0.5 : 0.22, 'triangle', i * 0.24, 0.14)),
+    }[name];
+    if (n) n();
+  },
+};
+const sfx = (n) => Sfx.play(n);
+
+/* ---------- Hilfen für Spiele ---------- */
+const rnd = (n) => Math.floor(Math.random() * n);
+const pick = (arr) => arr[rnd(arr.length)];
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Reproduzierbarer Zufall (gleiches Level = gleiche Aufgabe). */
+function seeded(seed) {
+  let s = (seed * 9301 + 49297) % 233280 || 1;
+  return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+}
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+/* ================================================================
+ * GameKit
+ * ================================================================ */
+const GameKit = {
+  games: [],
+  progress: store.get('kk.games', {}),   // id → { stars: { levelIndex: 1..3 }, updated }
+  current: null,     // Spiel-Definition
+  level: 0,
+  inst: null,        // laufende Spiel-Instanz
+  mode: 'hub',       // hub | select | play
+  winsInRow: 0,
+  entry: null,       // Verlaufseintrag
+  _pushTimers: {},
+  recIds: store.get('kk.gameRecs', {}),
+
+  register(g) {
+    g.total = g.worlds.reduce((a, w) => a + w.levels, 0);
+    this.games.push(g);
+  },
+  enabledGames() { return this.games.filter((g) => !(settings.gamesOff || []).includes(g.id)); },
+  get(id) { return this.games.find((g) => g.id === id); },
+
+  /* ---------- Fortschritt ---------- */
+  stars(id) { return (this.progress[id] && this.progress[id].stars) || {}; },
+  totalStars(id) { return Object.values(this.stars(id)).reduce((a, b) => a + b, 0); },
+  unlocked(id, i) { return i === 0 || (this.stars(id)[i - 1] || 0) > 0; },
+  setStars(id, i, n) {
+    const p = this.progress[id] || (this.progress[id] = { stars: {} });
+    if ((p.stars[i] || 0) >= n) return;
+    p.stars[i] = n; p.updated = Date.now();
+    store.set('kk.games', this.progress);
+    this.pushSoon(id);
+  },
+  worldOf(g, i) {
+    let n = 0;
+    for (let w = 0; w < g.worlds.length; w++) { if (i < n + g.worlds[w].levels) return { w, idx: i - n, world: g.worlds[w] }; n += g.worlds[w].levels; }
+    return { w: g.worlds.length - 1, idx: 0, world: g.worlds[g.worlds.length - 1] };
+  },
+
+  /* ---------- Abgleich zwischen Geräten (Collection "progress") ---------- */
+  mergeInto(id, data) {
+    const p = this.progress[id] || (this.progress[id] = { stars: {} });
+    let changed = false;
+    for (const [k, v] of Object.entries((data && data.stars) || {})) {
+      if ((p.stars[k] || 0) < v) { p.stars[k] = v; changed = true; }
+    }
+    if (changed) store.set('kk.games', this.progress);
+    return changed;
+  },
+  pushSoon(id) {
+    if (!window.Sync || !Sync.loggedIn) return;
+    clearTimeout(this._pushTimers[id]);
+    this._pushTimers[id] = setTimeout(() => this.push(id), 1500);
+  },
+  async push(id) {
+    if (!Sync.loggedIn) return;
+    const col = Sync.pb.collection('progress');
+    try {
+      let rec = null;
+      try { rec = await col.getFirstListItem(Sync.pb.filter('game = {:g}', { g: id })); } catch (e) { if (e.status !== 404) throw e; }
+      if (rec) this.mergeInto(id, rec.data);
+      const data = { stars: this.stars(id) };
+      if (rec) { if (JSON.stringify(rec.data) !== JSON.stringify(data)) await col.update(rec.id, { data }); }
+      else await col.create({ owner: Sync.userId, game: id, data });
+    } catch (e) { console.warn('Spielstand', e); }
+  },
+  async sync() {
+    if (!window.Sync || !Sync.loggedIn) return;
+    try {
+      const rows = await Sync.pb.collection('progress').getFullList();
+      let changed = false;
+      for (const r of rows) changed = this.mergeInto(r.game, r.data) || changed;
+      // Was hier mehr Sterne hat, hochladen
+      for (const g of this.games) {
+        const r = rows.find((x) => x.game === g.id);
+        if (Object.keys(this.stars(g.id)).length && (!r || JSON.stringify(r.data && r.data.stars) !== JSON.stringify(this.stars(g.id)))) this.push(g.id);
+      }
+      if (changed && (screen === 'games' || (screen === 'game' && this.mode === 'select'))) this.render();
+    } catch (e) { console.warn('Spielstände', e); }
+  },
+  onRealtime(pb) {
+    pb.collection('progress').subscribe('*', (e) => {
+      if (e.action === 'delete') return;
+      if (!this.mergeInto(e.record.game, e.record.data)) return;
+      if (screen === 'games' || (screen === 'game' && this.mode === 'select')) this.render();
+      else if (screen === 'parent' && !document.activeElement.closest('#parent-body input, #parent-body textarea') && window.renderParent) renderParent();
+    }).catch(() => {});
+  },
+
+  /* ---------- Zeit ---------- */
+  isFree(g = this.current) { return !!(g && g.learning && settings.learnGamesFree); },
+  counting() { return screen === 'game' && this.mode === 'play' && !document.hidden && !this.isFree(); },
+  mayPlay(g) {
+    if (!inAllowedWindow()) { show('bedtime'); return false; }
+    if (!this.isFree(g) && remainingSec() <= 0) { toast('Die Spielzeit ist für heute um ⏳'); show('tasks'); return false; }
+    return true;
+  },
+
+  /* ---------- Bildschirme ---------- */
+  openHub() { this.stopGame(); this.mode = 'hub'; this.current = null; show('games'); },
+  openGame(id) {
+    const g = this.get(id); if (!g || !this.mayPlay(g)) return;
+    this.stopGame(); this.current = g; this.mode = 'select'; this.winsInRow = 0;
+    show('game');
+    say(g.title + '. ' + g.about);
+  },
+  render() {
+    if (screen === 'games') return this.renderHub();
+    if (screen === 'game' && this.mode === 'select') return this.renderSelect();
+  },
+
+  renderHub() {
+    const list = this.enabledGames();
+    $('#games-grid').innerHTML = list.map((g) => {
+      const st = this.totalStars(g.id); const max = g.total * 3;
+      const locked = !this.isFree(g) && remainingSec() <= 0;
+      return `<button class="game-card ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
+        <span class="gc-emoji">${g.emoji}</span>
+        <b>${esc(g.title)}</b>
+        <small>${esc(g.short)}</small>
+        <span class="gc-stars">⭐ ${st} / ${max}${this.isFree(g) ? ' · 🧠 zählt nicht zur Zeit' : ''}</span>
+        ${locked ? '<span class="gc-lock">⏳</span>' : ''}
+      </button>`;
+    }).join('') || '<div class="empty"><p>Mama oder Papa haben gerade keine Spiele freigegeben.</p></div>';
+  },
+
+  renderSelect() {
+    const g = this.current; const st = this.stars(g.id);
+    $('#game-title').textContent = `${g.emoji} ${g.title}`;
+    $('#game-hint').hidden = true;
+    $('#btn-game-say').hidden = false;
+    let i = 0;
+    const html = g.worlds.map((w) => {
+      const btns = [];
+      for (let k = 0; k < w.levels; k++, i++) {
+        const s = st[i] || 0; const open = this.unlocked(g.id, i);
+        btns.push(`<button class="lvl ${s ? 'done' : ''}" data-lvl="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}">
+          <b>${open ? i + 1 : '🔒'}</b><small>${s ? '⭐'.repeat(s) : open ? '·' : ''}</small></button>`);
+      }
+      return `<section class="world"><h2>${w.emoji} ${esc(w.name)}</h2>${w.desc ? `<p class="hint">${esc(w.desc)}</p>` : ''}<div class="lvl-grid">${btns.join('')}</div></section>`;
+    }).join('');
+    const stage = $('#game-stage');
+    stage.className = 'game-stage select';
+    stage.innerHTML = html;
+    // zum ersten offenen, noch nicht gelösten Level scrollen
+    const next = stage.querySelector('.lvl:not(.done):not([disabled])');
+    if (next) setTimeout(() => { next.scrollIntoView({ block: 'center' }); if (document.documentElement.classList.contains('tv')) next.focus(); }, 30);
+  },
+
+  startLevel(i) {
+    const g = this.current; if (!g || !this.mayPlay(g)) return;
+    this.stopGame();
+    this.level = i; this.mode = 'play';
+    const { idx, world } = this.worldOf(g, i);
+    $('#game-title').textContent = `${g.emoji} Level ${i + 1}`;
+    $('#game-hint').hidden = true;
+    const stage = $('#game-stage');
+    stage.className = 'game-stage play g-' + g.id;
+    stage.innerHTML = '';
+    $('#game-win').hidden = true;
+    const api = {
+      win: (stars) => this.onWin(stars),
+      say, sfx,
+      setHint: (t) => { $('#game-hint').textContent = t || ''; $('#game-hint').hidden = !t; },
+      restart: () => this.startLevel(i),
+      exit: () => this.back(),
+      world, worldIndex: this.worldOf(g, i).w, indexInWorld: idx,
+    };
+    try { this.inst = g.play(stage, i, api) || {}; }
+    catch (e) { console.error(e); toast('Ups, dieses Level klemmt.'); this.inst = null; }
+    this.logStart();
+    if (window.Live) Live.reportSoon();
+  },
+
+  stopGame() {
+    if (this.inst && this.inst.destroy) { try { this.inst.destroy(); } catch (e) { console.warn(e); } }
+    this.inst = null;
+    Speech.stop();
+    this.logEnd();
+  },
+
+  onWin(stars) {
+    const g = this.current; const i = this.level;
+    stars = Math.max(1, Math.min(3, stars || 1));
+    const before = this.stars(g.id)[i] || 0;
+    this.setStars(g.id, i, stars);
+    this.winsInRow++;
+    sfx('win');
+    const last = i >= g.total - 1;
+    const pause = this.winsInRow >= 3 && this.winsInRow % 3 === 0;
+    $('#win-stars').innerHTML = [1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : ''}">⭐</span>`).join('');
+    $('#win-title').textContent = last ? 'Du hast alle Level geschafft! 🏆' : pick(['Super gemacht!', 'Toll!', 'Klasse!', 'Geschafft!', 'Prima!']);
+    $('#win-text').textContent = pause
+      ? 'Du warst richtig fleißig! Wie wäre es jetzt mit einer Pause? Trink etwas, beweg dich ein bisschen. 🧃'
+      : stars < 3 ? (before >= stars ? '' : 'Schaffst du es auch mit drei Sternen?') : '';
+    $('#win-next').hidden = last;
+    $('#win-pause').classList.toggle('primary', pause);
+    $('#win-next').classList.toggle('primary', !pause);
+    $('#game-win').hidden = false;
+    say($('#win-title').textContent + ' ' + (stars === 3 ? 'Drei Sterne!' : stars === 2 ? 'Zwei Sterne.' : 'Ein Stern.') + (pause ? ' ' + $('#win-text').textContent.replace('🧃', '') : ''));
+    setTimeout(() => (pause ? $('#win-pause') : last ? $('#win-again') : $('#win-next')).focus(), 50);
+  },
+
+  back() {
+    if (screen !== 'game') return goHome();
+    if (this.mode === 'play') { this.stopGame(); this.mode = 'select'; $('#game-win').hidden = true; this.renderSelect(); if (window.Live) Live.reportSoon(); return; }
+    this.openHub();
+  },
+
+  timeUp() {
+    this.stopGame(); this.mode = 'hub'; $('#game-win').hidden = true;
+    say('Die Spielzeit ist für heute um.');
+    show('tasks');
+  },
+
+  /* ---------- Verlauf für die Eltern ---------- */
+  logStart() {
+    if (!window.Live) return;
+    const g = this.current;
+    this.entry = { lid: uid(), rid: null, day: todayKey(), device: device.id, video: 'game:' + g.id, title: `${g.title} – Level ${this.level + 1}`, src: '🎮 Spiel', started: new Date().toISOString(), seconds: 0, dirty: true };
+    Live.watch.push(this.entry); Live.saveWatch();
+  },
+  logEnd() { if (this.entry && window.Live) { Live.saveWatch(); Live.pushWatch(); } this.entry = null; },
+  status() {
+    if (screen !== 'game' || !this.current) return null;
+    return { id: this.current.id, title: this.current.title, emoji: this.current.emoji, level: this.mode === 'play' ? this.level + 1 : 0 };
+  },
+};
+window.GameKit = GameKit;
+
+/* Sekundentakt: Zeitkonto und Verlauf */
+setInterval(() => {
+  if (screen !== 'game' || GameKit.mode !== 'play' || document.hidden) return;
+  if (GameKit.entry) { GameKit.entry.seconds++; GameKit.entry.dirty = true; if (GameKit.entry.seconds % 15 === 0) Live.saveWatch(); }
+  if (!GameKit.counting()) return;
+  addUsedSec(1);
+  if (day.usedSec % 5 === 0) saveDay();
+  const rem = remainingSec();
+  if (rem === 120) { toast('Noch 2 Minuten ⏳'); say('Noch zwei Minuten.'); }
+  if (rem <= 0) { saveDay(); if (window.Sync) Sync.pushUsageSoon(); GameKit.timeUp(); return; }
+  updateTimers();
+}, 1000);
+
+/* ---------- Bedienung ---------- */
+$('#btn-open-games').addEventListener('click', () => GameKit.openHub());
+$('#games-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-game]'); if (c) { sfx('click'); GameKit.openGame(c.dataset.game); } });
+$('#btn-game-back').addEventListener('click', () => GameKit.back());
+$('#btn-game-say').addEventListener('click', () => {
+  if (GameKit.mode === 'play' && GameKit.inst && GameKit.inst.repeat) GameKit.inst.repeat();
+  else if (GameKit.current) say(GameKit.current.about);
+});
+$('#btn-game-sfx').addEventListener('click', () => {
+  Sfx.on = !Sfx.on; store.set('kk.sfx', Sfx.on);
+  $('#btn-game-sfx').textContent = Sfx.on ? '🔊' : '🔇';
+});
+$('#btn-game-sfx').textContent = Sfx.on ? '🔊' : '🔇';
+$('#game-stage').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lvl]'); if (!b || GameKit.mode !== 'select') return;
+  sfx('click'); GameKit.startLevel(Number(b.dataset.lvl));
+});
+$('#win-again').addEventListener('click', () => GameKit.startLevel(GameKit.level));
+$('#win-next').addEventListener('click', () => GameKit.startLevel(GameKit.level + 1));
+$('#win-list').addEventListener('click', () => GameKit.back());
+$('#win-pause').addEventListener('click', () => { GameKit.stopGame(); GameKit.mode = 'hub'; $('#game-win').hidden = true; goHome(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) Speech.stop(); });
+
+window.renderGames = () => GameKit.renderHub();
+window.renderGame = () => GameKit.render();
+
+/* ================================================================
+ * Quiz-Baustein für Lernspiele
+ * tasks: [{ say, html, choices: [{ label, value, say? }], answer, wide? }]
+ *     oder [{ say, html?, custom(box, ctx) }]  – ctx: ok(), fail(), say()
+ * Sterne: 0 Fehler = 3, bis 2 Fehler = 2, sonst 1.
+ * ================================================================ */
+const PRAISE = ['Richtig!', 'Super!', 'Genau!', 'Toll!', 'Prima!', 'Klasse!', 'Stimmt!'];
+function runQuiz(stage, api, tasks) {
+  let i = 0, errors = 0, wrongThis = false, cleanup = null, timer = null, dead = false;
+  stage.innerHTML = '<div class="quiz"><div class="g-progress"></div><div class="quiz-box"></div></div>';
+  const prog = stage.querySelector('.g-progress'); const box = stage.querySelector('.quiz-box');
+  const marks = [];
+  const drawProg = () => { prog.innerHTML = tasks.map((_, k) => `<i class="${marks[k] || ''} ${k === i ? 'now' : ''}"></i>`).join(''); };
+
+  function next() {
+    if (dead) return;
+    if (cleanup) { try { cleanup(); } catch { /* egal */ } cleanup = null; }
+    if (i >= tasks.length) return api.win(errors === 0 ? 3 : errors <= 2 ? 2 : 1);
+    wrongThis = false; drawProg();
+    const t = tasks[i];
+    box.innerHTML = `${t.html || ''}`;
+    if (t.custom) {
+      cleanup = t.custom(box, {
+        ok: () => good(),
+        fail: () => { if (!wrongThis) { errors++; wrongThis = true; } sfx('bad'); },
+        say: api.say,
+      }) || null;
+    } else {
+      const ch = el('div', 'g-choices' + (t.wide ? ' wide' : ''));
+      ch.innerHTML = t.choices.map((c, k) => `<button class="g-choice" data-k="${k}">${c.label}</button>`).join('');
+      box.appendChild(ch);
+      ch.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-k]'); if (!b || b.disabled) return;
+        const c = t.choices[Number(b.dataset.k)];
+        if (String(c.value) === String(t.answer)) { b.classList.add('right'); ch.querySelectorAll('button').forEach((x) => (x.disabled = true)); good(); }
+        else {
+          b.classList.add('wrong'); b.disabled = true; sfx('bad');
+          if (!wrongThis) { errors++; wrongThis = true; }
+          api.say(pick(['Hmm, nochmal.', 'Fast! Versuch es nochmal.', 'Noch nicht. Schau genau hin.']));
+        }
+      });
+      if (document.documentElement.classList.contains('tv')) setTimeout(() => ch.querySelector('button').focus(), 50);
+    }
+    if (t.say) api.say(t.say);
+  }
+  function good() {
+    marks[i] = wrongThis ? 'miss' : 'ok'; sfx('good');
+    api.say(pick(PRAISE));
+    i++; drawProg();
+    timer = setTimeout(next, 1100);
+  }
+  next();
+  return {
+    destroy() { dead = true; clearTimeout(timer); if (cleanup) try { cleanup(); } catch { /* egal */ } },
+    repeat() { const t = tasks[i]; if (t && t.say) api.say(t.say); },
+  };
+}
+
+/** Antwortmöglichkeiten rund um die richtige Zahl. */
+function numChoices(ans, n = 3, min = 0, max = 100, spread = 3) {
+  const set = new Set([ans]); let guard = 0;
+  while (set.size < n && guard++ < 200) {
+    const v = ans + (rnd(spread * 2 + 1) - spread);
+    if (v >= min && v <= max) set.add(v);
+  }
+  for (let v = min; set.size < n && v <= max; v++) set.add(v);
+  return shuffle([...set]).map((v) => ({ label: String(v), value: v }));
+}

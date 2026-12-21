@@ -150,15 +150,34 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | `KK_CF_TURN_KEY_ID`, `KK_CF_TURN_TOKEN` | Cloudflare Realtime TURN (kostenloses Kontingent, im Cloudflare-Dashboard unter „Realtime → TURN“) |
 | `KK_TURN_URLS`, `KK_TURN_USER`, `KK_TURN_PASS` | eigener TURN-Server, z. B. coturn (`turn:turn.example.de:3478`) |
 
+## Spiele
+
+Über den 🎮-Knopf auf dem Startbildschirm gibt es fünf eigene Spiele für Kinder ab etwa 5 Jahren, jeweils mit 32 bis 60 Leveln in mehreren Welten:
+
+| Spiel | Worum es geht | Level |
+|---|---|---|
+| 🤖 **Robo-Pfad** | Programmieren: Befehle aneinanderreihen, Schleifen, Drehen, eigene „Zaubersprüche“ (Funktionen) | 60 |
+| 🔢 **Zahlenzauber** | Zählen, Plus und Minus bis 20, Zahlenhäuser, Rechenpyramiden, Waage, Geld, Teilen | 40 |
+| 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
+| 🧱 **Klotzkiste** | Fallende Klötze drehen und Reihen füllen, Edelsteine befreien, mit wenigen Klötzen auskommen | 32 |
+| 🦖 **Bruno der T-Rex** | Jump 'n' Run in vier Welten mit 3 Leben, Extraleben, Checkpoint und echtem Game Over | 32 |
+
+- Aufgaben werden vorgelesen (🗣️ wiederholt). Im Browser per Web-Sprachausgabe, in der Android-App ab Version 1.2 über die Sprachausgabe des Geräts.
+- Gegen „Sucht“: Jedes Level hat ein klares Ende, Sterne gibt es nur durch Können (keine Zufallsbelohnungen), nach drei geschafften Leveln schlägt das Spiel eine Pause vor.
+- Spielzeit zählt zum Tageslimit. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
+- Der Fortschritt (Sterne je Level) wird im Konto gespeichert (Collection `progress`) und zwischen den Geräten abgeglichen.
+- Die Live-Ansicht zeigt, welches Spiel und Level gerade läuft. Spiele erscheinen auch im Verlauf.
+- Steuerung: Touch auf Tablets und Handys, Pfeiltasten und OK auf der Fire-TV-Fernbedienung, Tastatur im Browser.
+
 ## Android-App (Tablet, Fire-Tablet, Fire TV)
 
 Die App unter `android/` ist eine schlanke Hülle um diese Web-App. Sie bringt Werbefilter, Sperrmodus,
 Fernbedienung und Display-an-während-Video mit. Konto, Kanäle und Zeitkonto bleiben dieselben wie im Browser.
 
-**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.1.apk` öffnen und die Installation aus
+**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.2.apk` öffnen und die Installation aus
 unbekannten Quellen erlauben.
 
-- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.1.apk`
+- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.2.apk`
   eingeben. Vorher unter *Einstellungen → Mein Fire TV → Entwickleroptionen → Apps unbekannter Herkunft*
   den Downloader freigeben. Kinderkino erscheint dann unter *Apps*.
 - Bedienung mit der Fernbedienung: Pfeiltasten wählen, OK spielt ab, Zurück geht zurück,
@@ -202,8 +221,9 @@ dann liefert der Server sie mit aus. Updates lassen sich nur mit
 - `js/parent.js`: Elternbereich, Anmeldung, App-Start
 - `js/native.js`: Brücke zur Android-App, Fernbedienung (TV)
 - `js/live.js`: Live-Ansicht, Verlauf, Kamera und Sprechen (WebRTC)
+- `games.css`, `js/games/`: Spiele (kit.js = Grundgerüst mit Levelauswahl, Sprachausgabe, Tönen, Fortschritt; je eine Datei pro Spiel)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
-- `downloads/kinderkino-1.1.apk`: fertige App zum Herunterladen
+- `downloads/kinderkino-1.2.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
 - `server/pb_hooks/`: Begrenzung der Registrierung, YouTube-Proxy, Verbindungsserver und Aufräumen

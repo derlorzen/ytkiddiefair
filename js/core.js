@@ -88,6 +88,10 @@ const DEFAULTS = {
   sources: [],          // {key, type:'channel'|'playlist'|'video', id, title, thumb, enabled}
   hiddenVideos: {},     // videoId -> true
   tasks: DEFAULT_TASKS,
+  gamesEnabled: true,   // Spiele-Bereich anzeigen
+  gamesOff: [],         // einzelne Spiele ausgeblendet
+  learnGamesFree: false, // Lernspiele zählen nicht zur Bildschirmzeit
+  gameSpeech: true,     // Sprachausgabe in Spielen
 };
 
 let settings = Object.assign({}, DEFAULTS, store.get('kk.settings', {}));
@@ -194,9 +198,10 @@ let prevScreen = null;
 function show(name) {
   if (name !== screen) prevScreen = screen;
   if (screen === 'player' && name !== 'player' && typeof stopPlayer === 'function') stopPlayer();
+  if (screen === 'game' && name !== 'game' && window.GameKit) GameKit.stopGame();
   screen = name;
   $$('.screen').forEach((s) => (s.hidden = s.id !== 'screen-' + name));
-  const render = { home: 'renderHome', tasks: 'renderTasks', album: 'renderAlbum', parent: 'renderParent', bedtime: 'renderBedtime', account: 'renderAccount' }[name];
+  const render = { home: 'renderHome', tasks: 'renderTasks', album: 'renderAlbum', parent: 'renderParent', bedtime: 'renderBedtime', account: 'renderAccount', games: 'renderGames', game: 'renderGame' }[name];
   if (render && typeof window[render] === 'function') window[render]();
   updateTimers();
   window.scrollTo(0, 0);
@@ -219,7 +224,7 @@ function rerender() {
     const a = document.activeElement;
     if (a && a.closest && a.closest('#parent-body') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   }
-  if (['home', 'tasks', 'album', 'parent'].includes(screen)) show(screen);
+  if (['home', 'tasks', 'album', 'parent', 'games'].includes(screen)) show(screen);
 }
 
 /* ================================================================

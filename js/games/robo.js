@@ -1,0 +1,402 @@
+/* Robo-Pfad – Programmieren lernen.
+ * Das Kind legt Befehle hintereinander und startet das Programm; Robo führt es Schritt für Schritt aus.
+ * Welt 1: Pfeile · Welt 2: Edelsteine einsammeln · Welt 3: Schleifen (begrenzter Platz)
+ * Welt 4: Drehen (aus Robos Sicht) · Welt 5: Zaubersprüche (eigene Befehle = Funktionen)
+ * Alle Level werden aus einer festen Zahl erzeugt (immer gleich) und sind garantiert lösbar. */
+'use strict';
+
+(() => {
+  const DIRS = { U: [0, -1], R: [1, 0], D: [0, 1], L: [-1, 0] };
+  const DIR_ORDER = ['U', 'R', 'D', 'L'];
+  const ICON = { U: '⬆️', D: '⬇️', L: '⬅️', R: '➡️', F: '⏫', TL: '↩️', TR: '↪️', FN: '⭐' };
+  const SAY = { U: 'hoch', D: 'runter', L: 'links', R: 'rechts', F: 'vorwärts', TL: 'links drehen', TR: 'rechts drehen', FN: 'Zauberspruch' };
+
+  const WORLDS = [
+    { name: 'Erste Schritte', emoji: '👣', levels: 12, desc: 'Lege Pfeile hintereinander und bring Robo zur Flagge.' },
+    { name: 'Edelsteine', emoji: '💎', levels: 12, desc: 'Sammle alle Edelsteine ein – dann zur Flagge.' },
+    { name: 'Wiederholen', emoji: '🔁', levels: 12, desc: 'Wenig Platz! Mit einer Schleife macht Robo etwas mehrmals.' },
+    { name: 'Drehen', emoji: '🔄', levels: 12, desc: 'Jetzt denkst du wie Robo: vorwärts gehen, links oder rechts drehen.' },
+    { name: 'Zaubersprüche', emoji: '⭐', levels: 12, desc: 'Bau dir einen eigenen Befehl und benutze ihn immer wieder.' },
+  ];
+
+  /* ---------------- Level erzeugen ---------------- */
+  function selfAvoidingFrom(moves, maxW = 8, maxH = 7) {
+    let x = 0, y = 0; const seen = new Set(['0,0']); const cells = [[0, 0]];
+    for (const m of moves) {
+      x += DIRS[m][0]; y += DIRS[m][1];
+      const k = x + ',' + y; if (seen.has(k)) return null;
+      seen.add(k); cells.push([x, y]);
+    }
+    const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+    const minX = Math.min(...xs), minY = Math.min(...ys);
+    const w = Math.max(...xs) - minX + 1, h = Math.max(...ys) - minY + 1;
+    if (w > maxW || h > maxH) return null;
+    return { cells: cells.map(([a, b]) => [a - minX, b - minY]), w, h };
+  }
+
+  function randomWalk(r, len, opts = {}) {
+    for (let tries = 0; tries < 400; tries++) {
+      const moves = []; let last = null; let straight = 0;
+      for (let i = 0; i < len; i++) {
+        let cand = DIR_ORDER.filter((d) => !last || d !== { U: 'D', D: 'U', L: 'R', R: 'L' }[last]);
+        if (opts.turny && last && straight >= 1) cand = cand.filter((d) => d !== last).concat(cand.filter((d) => d !== last));
+        const m = cand[Math.floor(r() * cand.length)];
+        straight = m === last ? straight + 1 : 0; last = m; moves.push(m);
+      }
+      const p = selfAvoidingFrom(moves, opts.maxW || 7, opts.maxH || 6);
+      if (p) return { moves, ...p };
+    }
+    return null;
+  }
+
+  /** Spielfeld aus einem Weg bauen: Ränder, Felsen abseits des Wegs. */
+  function buildMap(r, path, { pad = 1, rocks = 0.25, gems = 0, minW = 4, minH = 4 } = {}) {
+    const W = Math.max(minW, path.w + pad * 2), H = Math.max(minH, path.h + pad * 2);
+    const ox = Math.floor(r() * (W - path.w + 1)), oy = Math.floor(r() * (H - path.h + 1));
+    const cells = path.cells.map(([x, y]) => [x + ox, y + oy]);
+    const grid = Array.from({ length: H }, () => Array(W).fill('.'));
+    const onPath = new Set(cells.map((c) => c.join(',')));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!onPath.has(x + ',' + y) && r() < rocks) grid[y][x] = r() < 0.2 ? '~' : '#';
+    }
+    const [sx, sy] = cells[0]; const [fx, fy] = cells[cells.length - 1];
+    grid[fy][fx] = 'F';
+    const mids = cells.slice(1, -1);
+    const gemCells = [];
+    for (let g = 0; g < gems && mids.length; g++) {
+      const i = Math.floor(r() * mids.length); const [gx, gy] = mids.splice(i, 1)[0];
+      grid[gy][gx] = 'G'; gemCells.push([gx, gy]);
+    }
+    return { W, H, grid, start: [sx, sy], flag: [fx, fy] };
+  }
+
+  /** Kürzester Weg (Anzahl Befehle) – absolut oder mit Drehen. */
+  function optimum(map, relative, dir0) {
+    const gems = []; map.grid.forEach((row, y) => row.forEach((c, x) => { if (c === 'G') gems.push(x + ',' + y); }));
+    const all = (1 << gems.length) - 1;
+    const free = (x, y) => x >= 0 && y >= 0 && x < map.W && y < map.H && !'#~'.includes(map.grid[y][x]);
+    const key = (s) => s.join('|');
+    const start = [map.start[0], map.start[1], relative ? dir0 : 0, 0];
+    const q = [[start, 0]]; const seen = new Set([key(start)]);
+    while (q.length) {
+      const [[x, y, d, m], n] = q.shift();
+      if (x === map.flag[0] && y === map.flag[1] && m === all) return n;
+      const next = [];
+      if (relative) {
+        const [dx, dy] = DIRS[DIR_ORDER[d]]; next.push([x + dx, y + dy, d]);
+        next.push([x, y, (d + 3) % 4]); next.push([x, y, (d + 1) % 4]);
+      } else for (const k of DIR_ORDER) next.push([x + DIRS[k][0], y + DIRS[k][1], d]);
+      for (const [nx, ny, nd] of next) {
+        if (!free(nx, ny)) continue;
+        const gi = gems.indexOf(nx + ',' + ny); const nm = gi >= 0 ? m | (1 << gi) : m;
+        const s = [nx, ny, nd, nm]; if (seen.has(key(s))) continue;
+        seen.add(key(s)); q.push([s, n + 1]);
+      }
+    }
+    return Infinity;
+  }
+
+  /** Relative Befehlsfolge für einen absoluten Weg. */
+  function relativeTokens(moves, dir0) {
+    const out = []; let d = dir0;
+    for (const m of moves) {
+      const t = DIR_ORDER.indexOf(m);
+      const diff = (t - d + 4) % 4;
+      if (diff === 1) out.push('TR'); else if (diff === 3) out.push('TL'); else if (diff === 2) out.push('TR', 'TR');
+      out.push('F'); d = t;
+    }
+    return out;
+  }
+
+  function makeLevel(i) {
+    const w = Math.floor(i / 12), k = i % 12;
+    const r = seeded(7919 * (i + 1));
+    const t = k / 11; // 0..1 innerhalb der Welt
+    if (w === 0 || w === 1) {
+      const len = w === 0 ? 2 + Math.round(t * 8) : 4 + Math.round(t * 8);
+      let map, opt;
+      for (let tries = 0; tries < 60; tries++) { // Ziel darf nicht zu nah am Start liegen
+        const path = randomWalk(r, len, { maxW: w === 0 ? 6 : 7, maxH: 6 });
+        map = buildMap(r, path, { rocks: 0.12 + t * 0.25, gems: w === 1 ? 1 + Math.floor(t * 3) : 0, pad: w === 0 && k < 3 ? 0 : 1 });
+        opt = optimum(map, false);
+        if (Number.isFinite(opt) && opt >= Math.max(2, Math.round(len * 0.7))) break;
+      }
+      return { map, mode: 'abs', loops: false, fn: false, opt: optimum(map, false), slots: Infinity, dir0: 1,
+        say: w === 0 ? (k === 0 ? 'Hilf Robo zur Flagge! Tippe auf die Pfeile, dann auf Los.' : 'Bring Robo zur Flagge.') : 'Sammle alle Edelsteine ein und lauf dann zur Flagge.' };
+    }
+    if (w === 2) {
+      // Muster wiederholen: Kopf + Muster × n + Ende
+      for (let tries = 0; tries < 400; tries++) {
+        const pl = k < 6 ? 1 : k < 9 ? 2 : 3;
+        const pw = randomWalk(r, pl, { maxW: 9, maxH: 9 }); if (!pw) continue;
+        const pat = pw.moves;
+        const reps = pl === 1 ? 3 + Math.floor(r() * 3) + (k >= 3 ? 1 : 0) : pl === 2 ? 3 + Math.floor(r() * 2) : 2 + Math.floor(r() * 2);
+        const head = k >= 9 && r() < 0.6 ? [pick2(r, DIR_ORDER)] : [];
+        const tail = k >= 3 ? Array.from({ length: k >= 6 ? 1 : 1 + Math.floor(r() * 2) }, () => pick2(r, DIR_ORDER)) : [];
+        const moves = [...head, ...Array(reps).fill(pat).flat(), ...tail];
+        const p = selfAvoidingFrom(moves, 8, 7); if (!p) continue;
+        const map = buildMap(r, { cells: p.cells, w: p.w, h: p.h }, { rocks: 0.3, pad: 0, minW: 5, minH: 4 });
+        const par = head.length + 1 + pat.length + tail.length;
+        return { map, mode: 'abs', loops: true, fn: false, par, slots: par + 1, opt: optimum(map, false), dir0: 1,
+          say: k === 0 ? 'Hier ist wenig Platz! Nimm die Schleife: Tippe auf Wiederholen und dann auf einen Pfeil. Robo macht das dann mehrmals.' : 'Wenig Platz! Benutze eine Schleife.' };
+      }
+    }
+    if (w === 3) {
+      const len = 2 + Math.round(t * 6);
+      let map, dir0, opt;
+      for (let tries = 0; tries < 60; tries++) {
+        const path = randomWalk(r, len, { maxW: 6, maxH: 6, turny: k > 2 });
+        dir0 = Math.floor(r() * 4);
+        map = buildMap(r, path, { rocks: 0.15 + t * 0.2, gems: k >= 8 ? 1 + (k >= 10 ? 1 : 0) : 0 });
+        opt = optimum(map, true, dir0);
+        if (Number.isFinite(opt) && optimum(map, false) >= Math.max(2, Math.round(len * 0.7))) break;
+      }
+      return { map, mode: 'rel', loops: k >= 6, fn: false, opt, slots: Infinity, dir0,
+        say: k === 0 ? 'Robo schaut in eine Richtung. Vorwärts geht er dahin, wo er hinschaut. Mit den Drehpfeilen dreht er sich.' : 'Denk wie Robo: Wohin schaut er gerade?' };
+    }
+    // w === 4: Zaubersprüche
+    for (let tries = 0; tries < 3000; tries++) {
+      const pl = k < 4 ? 2 : k < 8 ? 3 : 4;
+      // Zwei Richtungen (z. B. rechts + runter): so kreuzt sich der Weg nie
+      const hDir = r() < 0.5 ? 'R' : 'L', vDir = r() < 0.5 ? 'U' : 'D';
+      const two = [hDir, vDir];
+      const pat = Array.from({ length: pl }, (_, j) => (j === 0 ? hDir : two[Math.floor(r() * 2)]));
+      if (pat.every((m) => m === pat[0]) && pl > 1) pat[pl - 1] = vDir;
+      const shapes = k < 4 ? [['P', 'a', 'P'], ['P', 'P', 'a', 'P']] : k < 8 ? [['P', 'a', 'P', 'b', 'P'], ['a', 'P', 'b', 'P']] : [['P', 'a', 'P', 'P'], ['P', 'P', 'a', 'P'], ['a', 'P', 'P', 'b', 'P']];
+      const shape = shapes[Math.floor(r() * shapes.length)];
+      const moves = []; const tokens = [];
+      for (const s of shape) {
+        if (s === 'P') { moves.push(...pat); tokens.push('FN'); }
+        else { const m = pick2(r, two); moves.push(m); tokens.push(m); }
+      }
+      const p = selfAvoidingFrom(moves, 9, 7); if (!p) continue;
+      const map = buildMap(r, { cells: p.cells, w: p.w, h: p.h }, { rocks: 0.3, pad: 0, minW: 5, minH: 4 });
+      return { map, mode: 'abs', loops: k >= 4, fn: true, par: tokens.length, slots: tokens.length + 1, fnSlots: pl + 1, fnPar: pl, opt: optimum(map, false), dir0: 1,
+        say: k === 0 ? 'Ein Zauberspruch ist ein eigener Befehl. Leg oben im Zauberspruch Pfeile hinein. Dann benutzt du den Stern im Programm.' : 'Finde das Muster und pack es in den Zauberspruch.' };
+    }
+    return makeLevel(0);
+  }
+  function pick2(r, arr) { return arr[Math.floor(r() * arr.length)]; }
+
+  /* ---------------- Programm ---------------- */
+  const countTokens = (list) => list.reduce((a, t) => a + (t.type === 'loop' ? 1 + t.body.length : 1), 0);
+  function expand(list, fnBody, path = [], out = [], depth = 0) {
+    list.forEach((t, i) => {
+      const p = path.concat(i);
+      if (t.type === 'loop') { for (let n = 0; n < t.n; n++) expand(t.body, fnBody, p.concat('b'), out, depth); }
+      else if (t.cmd === 'FN') { if (depth < 2) expand(fnBody, fnBody, ['fn'], out, depth + 1); }
+      else out.push({ cmd: t.cmd, path: p });
+    });
+    return out;
+  }
+
+  /* ---------------- Spiel ---------------- */
+  function play(stage, i, api) {
+    const L = makeLevel(i);
+    const { map } = L;
+    const rel = L.mode === 'rel';
+    const state = { main: [], fn: [], target: 'main', loopOpen: null, running: false, timer: null };
+
+    stage.innerHTML = `
+      <div class="robo">
+        <div class="robo-board-wrap"><div class="robo-board" style="--w:${map.W};--h:${map.H}"></div></div>
+        <div class="robo-side">
+          ${L.fn ? `<div class="robo-prog fnrow" data-target="fn"><div class="rp-label">⭐ Zauberspruch <small class="rp-slots" data-s="fn"></small></div><div class="rp-chips" data-chips="fn"></div></div>` : ''}
+          <div class="robo-prog" data-target="main"><div class="rp-label">🤖 Programm <small class="rp-slots" data-s="main"></small></div><div class="rp-chips" data-chips="main"></div></div>
+          <div class="robo-palette">
+            ${(rel ? ['F', 'TL', 'TR'] : ['U', 'L', 'R', 'D']).map((c) => `<button class="rcmd" data-cmd="${c}" aria-label="${SAY[c]}">${ICON[c]}${rel ? `<small>${{ F: 'vor', TL: 'drehen', TR: 'drehen' }[c]}</small>` : ''}</button>`).join('')}
+            ${L.loops ? '<button class="rcmd loop" data-cmd="LOOP" aria-label="Wiederholen">🔁<small>Schleife</small></button>' : ''}
+            ${L.fn ? '<button class="rcmd fn" data-cmd="FN" aria-label="Zauberspruch">⭐<small>Zauber</small></button>' : ''}
+          </div>
+          <div class="robo-run">
+            <button class="btn big primary" data-act="run">▶️ Los!</button>
+            <button class="btn big" data-act="clear" aria-label="Alles löschen">🗑️</button>
+          </div>
+        </div>
+      </div>`;
+    const board = stage.querySelector('.robo-board');
+
+    // Spielfeld zeichnen
+    const tiles = [];
+    for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) {
+      const c = map.grid[y][x];
+      const d = el('div', 'rt ' + ({ '#': 'rock', '~': 'water', F: 'flag', G: 'gem' }[c] || ''), { '#': '🪨', '~': '🌊', F: '🏁', G: '💎' }[c] || '');
+      d.style.gridColumn = x + 1; d.style.gridRow = y + 1;
+      board.appendChild(d); tiles.push(d);
+    }
+    const robot = el('div', 'robo-bot', '<span class="bot">🤖</span><span class="bot-dir"></span>');
+    board.appendChild(robot);
+    const tileAt = (x, y) => tiles[y * map.W + x];
+
+    const sim = { x: 0, y: 0, d: 0, gems: new Set() };
+    function placeRobot(anim = true) {
+      robot.style.transition = anim ? '' : 'none';
+      robot.style.transform = `translate(${sim.x * 100}%, ${sim.y * 100}%)`;
+      robot.querySelector('.bot-dir').style.transform = `rotate(${sim.d * 90}deg)`;
+      robot.classList.toggle('show-dir', rel);
+      if (!anim) { void robot.offsetWidth; robot.style.transition = ''; }
+    }
+    function resetSim() {
+      sim.x = map.start[0]; sim.y = map.start[1]; sim.d = L.dir0; sim.gems.clear();
+      tiles.forEach((t) => t.classList.remove('taken', 'trail'));
+      placeRobot(false);
+    }
+    resetSim();
+
+    // Programm anzeigen
+    const list = (target) => (target === 'fn' ? state.fn : state.main);
+    function chipHtml(t, path) {
+      if (t.type === 'loop') {
+        const open = state.loopOpen && state.loopOpen.t === t;
+        return `<span class="rchip-loop ${open ? 'open' : ''}" data-path="${path}">
+          <button class="rchip lhead" data-path="${path}" data-loop="1">🔁 <b>${t.n}×</b></button>
+          ${t.body.map((b, j) => chipHtml(b, path + '.' + j)).join('')}
+          ${open ? '<span class="rchip-ph">＋</span>' : ''}
+          <button class="rchip lend" data-path="${path}" data-del="1" aria-label="Schleife löschen">✕</button></span>`;
+      }
+      return `<button class="rchip" data-path="${path}" aria-label="${SAY[t.cmd]} löschen">${ICON[t.cmd]}</button>`;
+    }
+    function renderProg() {
+      for (const target of L.fn ? ['fn', 'main'] : ['main']) {
+        const box = stage.querySelector(`[data-chips="${target}"]`);
+        const l = list(target);
+        box.innerHTML = l.map((t, j) => chipHtml(t, target + ':' + j)).join('') + (state.target === target && !state.loopOpen ? '<span class="rchip-ph">＋</span>' : '');
+        stage.querySelector(`[data-target="${target}"]`).classList.toggle('active', state.target === target);
+        const lim = target === 'fn' ? L.fnSlots : L.slots;
+        const used = countTokens(l);
+        const s = stage.querySelector(`[data-s="${target}"]`);
+        s.textContent = Number.isFinite(lim) ? `Platz: ${used} von ${lim}` : '';
+        s.classList.toggle('full', Number.isFinite(lim) && used >= lim);
+      }
+    }
+    function resolve(pathStr) {
+      const [target, rest] = pathStr.split(':');
+      const idx = rest.split('.').map(Number);
+      let arr = list(target), t = null, parent = arr, pos = 0;
+      for (let n = 0; n < idx.length; n++) { pos = idx[n]; t = arr[pos]; parent = arr; if (n < idx.length - 1) arr = t.body; }
+      return { target, t, parent, pos };
+    }
+
+    function add(cmd) {
+      if (state.running) return;
+      const target = state.target;
+      const lim = target === 'fn' ? L.fnSlots : L.slots;
+      if (countTokens(list(target)) >= lim) {
+        sfx('bump'); api.say(L.loops ? 'Kein Platz mehr. Probier eine Schleife!' : 'Kein Platz mehr.');
+        flash(stage.querySelector(`[data-s="${target}"]`)); return;
+      }
+      if (cmd === 'FN' && target === 'fn') { sfx('bump'); api.say('Ein Zauberspruch kann sich nicht selbst benutzen.'); return; }
+      sfx('click');
+      if (cmd === 'LOOP') {
+        if (state.loopOpen) { state.loopOpen = null; }
+        const t = { type: 'loop', n: 2, body: [] };
+        list(target).push(t); state.loopOpen = { t, target };
+        api.say('Was soll Robo wiederholen?');
+      } else if (state.loopOpen && state.loopOpen.target === target) {
+        state.loopOpen.t.body.push({ cmd });
+        if (state.loopOpen.t.body.length >= 4) state.loopOpen = null;
+      } else {
+        list(target).push({ cmd });
+      }
+      api.say(SAY[cmd] || '');
+      renderProg();
+    }
+
+    stage.addEventListener('click', onClick);
+    function onClick(e) {
+      const b = e.target.closest('button, [data-target]'); if (!b || state.running) return;
+      if (b.dataset.cmd) return add(b.dataset.cmd);
+      if (b.dataset.act === 'run') return run();
+      if (b.dataset.act === 'clear') { state.main = []; state.fn = []; state.loopOpen = null; sfx('click'); resetSim(); return renderProg(); }
+      if (b.dataset.loop) {
+        const { t, target } = resolve(b.dataset.path);
+        if (state.loopOpen && state.loopOpen.t === t) { t.n = t.n >= 5 ? 2 : t.n + 1; api.say(t.n + ' mal'); }
+        else { state.loopOpen = { t, target }; state.target = target; }
+        sfx('click'); return renderProg();
+      }
+      if (b.dataset.del || b.classList.contains('rchip')) {
+        const { parent, pos, t } = resolve(b.dataset.path);
+        parent.splice(pos, 1);
+        if (state.loopOpen && (state.loopOpen.t === t)) state.loopOpen = null;
+        sfx('click'); resetSim(); return renderProg();
+      }
+      if (b.dataset.target) {
+        state.target = b.dataset.target; state.loopOpen = null; return renderProg();
+      }
+    }
+
+    function flash(node) { if (!node) return; node.classList.remove('flash'); void node.offsetWidth; node.classList.add('flash'); }
+
+    function run() {
+      if (!state.main.length) { api.say('Leg zuerst ein paar Befehle hin.'); return; }
+      state.loopOpen = null; renderProg();
+      resetSim();
+      const steps = expand(state.main, state.fn);
+      if (!steps.length) { api.say('Dein Programm ist noch leer.'); return; }
+      state.running = true; stage.classList.add('running');
+      let n = 0;
+      const tick = () => {
+        if (n >= steps.length) return finish(false);
+        const s = steps[n++];
+        stage.querySelectorAll('.rchip.now').forEach((c) => c.classList.remove('now'));
+        const tgt = s.path[0] === 'fn' ? 'fn' : 'main';
+        const rest = (tgt === 'fn' ? s.path.slice(1) : s.path).filter((x) => x !== 'b').join('.');
+        const chip = stage.querySelector(`[data-chips="${tgt}"] [data-path="${tgt}:${rest}"]`);
+        if (chip) chip.classList.add('now');
+        let nx = sim.x, ny = sim.y;
+        if (s.cmd === 'TL') { sim.d = (sim.d + 3) % 4; placeRobot(); sfx('step'); state.timer = setTimeout(tick, 380); return; }
+        if (s.cmd === 'TR') { sim.d = (sim.d + 1) % 4; placeRobot(); sfx('step'); state.timer = setTimeout(tick, 380); return; }
+        const dir = s.cmd === 'F' ? DIR_ORDER[sim.d] : s.cmd;
+        nx += DIRS[dir][0]; ny += DIRS[dir][1];
+        if (nx < 0 || ny < 0 || nx >= map.W || ny >= map.H || '#~'.includes(map.grid[ny][nx])) {
+          robot.classList.add('bump'); sfx('bump');
+          setTimeout(() => robot.classList.remove('bump'), 400);
+          api.say(nx < 0 || ny < 0 || nx >= map.W || ny >= map.H ? 'Hoppla, da ist der Rand!' : 'Aua, da ist ein Hindernis!');
+          return finish(false, true);
+        }
+        tileAt(sim.x, sim.y).classList.add('trail');
+        sim.x = nx; sim.y = ny; placeRobot(); sfx('step');
+        if (map.grid[ny][nx] === 'G' && !sim.gems.has(nx + ',' + ny)) { sim.gems.add(nx + ',' + ny); tileAt(nx, ny).classList.add('taken'); sfx('coin'); }
+        const gemsLeft = tiles.filter((t, j) => map.grid[Math.floor(j / map.W)][j % map.W] === 'G').length - sim.gems.size;
+        if (nx === map.flag[0] && ny === map.flag[1] && gemsLeft === 0) { state.timer = setTimeout(() => finish(true), 400); return; }
+        state.timer = setTimeout(tick, 420);
+      };
+      state.timer = setTimeout(tick, 250);
+    }
+
+    function finish(won, bumped) {
+      state.running = false; stage.classList.remove('running');
+      stage.querySelectorAll('.rchip.now').forEach((c) => c.classList.remove('now'));
+      if (won) {
+        const used = countTokens(state.main) + (L.fn ? countTokens(state.fn) : 0);
+        let stars;
+        if (Number.isFinite(L.slots)) stars = countTokens(state.main) <= L.par && (!L.fn || countTokens(state.fn) <= L.fnPar) ? 3 : 2;
+        else stars = used <= L.opt ? 3 : used <= L.opt + 2 ? 2 : 1;
+        return api.win(stars);
+      }
+      if (!bumped) {
+        const gemsTotal = map.grid.flat().filter((c) => c === 'G').length;
+        api.say(sim.gems.size < gemsTotal ? 'Es fehlen noch Edelsteine.' : 'Robo ist noch nicht an der Flagge. Was fehlt noch?');
+      }
+      setTimeout(() => { if (!state.running) resetSim(); }, 1300);
+    }
+
+    // Tastatur / Fernbedienung: Pfeile = Befehle hinzufügen (nur wenn nicht auf einem Knopf navigiert wird)
+    renderProg();
+    api.setHint(Number.isFinite(L.slots) ? `Nur ${L.slots} Plätze – findest du das Muster?` : '');
+    if (api.indexInWorld === 0 || i === 0) setTimeout(() => api.say(L.say), 300); else setTimeout(() => api.say(L.say), 300);
+
+    return {
+      destroy() { clearTimeout(state.timer); stage.removeEventListener('click', onClick); },
+      repeat() { api.say(L.say); },
+    };
+  }
+
+  GameKit.register({
+    id: 'robo', title: 'Robo-Pfad', emoji: '🤖', color: '#5b8def', learning: true,
+    short: 'Programmieren: Befehle, Schleifen, Zaubersprüche',
+    about: 'Gib Robo Befehle und bring ihn zur Flagge. Je weiter du kommst, desto schlauer wird dein Programm.',
+    worlds: WORLDS, play,
+    _makeLevel: makeLevel, _optimum: optimum, _relativeTokens: relativeTokens,
+  });
+})();
