@@ -69,9 +69,9 @@ const Sync = {
     if (!url) url = await this.detectSameOrigin();
     if (!url) return;
     this.connect(url);
-    if (this.pb.authStore.isValid) {
-      try { await this.pb.collection('users').authRefresh(); } catch (e) { if (e.status === 401 || e.status === 403 || e.status === 404) this.pb.authStore.clear(); }
-    }
+    // Abgelaufene Anmeldung merken, damit der Elternbereich darauf hinweisen kann
+    if (!this.pb.authStore.isValid && this.pb.authStore.token) this.noteLostLogin();
+    if (this.pb.authStore.isValid) await this.refreshAuth(true);
     if (this.loggedIn) await this.start();
   },
 
@@ -111,10 +111,28 @@ const Sync = {
 
   async login(email, password) {
     await this.pb.collection('users').authWithPassword(email, password);
+    this.lostLogin = ''; store.set('kk.lostLogin', ''); this._authAt = Date.now();
     await this.start();
   },
 
+  /** Anmeldung regelmäßig verlängern – Kiosk-Geräte laufen oft tagelang ohne Neuladen. */
+  lostLogin: store.get('kk.lostLogin', ''),
+  _authAt: 0,
+  async refreshAuth(force = false) {
+    if (!this.pb || !this.pb.authStore.isValid) return;
+    if (!force && Date.now() - this._authAt < 6 * 3600_000) return;
+    try { await this.pb.collection('users').authRefresh(); this._authAt = Date.now(); }
+    catch (e) { if (e.status === 401 || e.status === 403 || e.status === 404) { this.noteLostLogin(); this.pb.authStore.clear(); } }
+  },
+  noteLostLogin() {
+    const mail = this.pb?.authStore.record?.email || store.get('kk.lostLogin', '') || '?';
+    this.lostLogin = mail; store.set('kk.lostLogin', mail);
+    this.stopRealtime(); this.ready = false; this.status = 'abgemeldet';
+    if (typeof screen !== 'undefined' && screen === 'parent' && window.renderParent) renderParent();
+  },
+
   async logout() {
+    this.lostLogin = ''; store.set('kk.lostLogin', '');
     if (window.Call && Call.pc) Call.end('');
     this.stopRealtime();
     if (window.Live) { Live.devices = {}; Live.recId = null; store.set('kk.devRec', null); }
@@ -420,7 +438,9 @@ const Sync = {
   },
 
   async tick() {
+    if (this.pb && this.ready && !this.pb.authStore.isValid) { this.noteLostLogin(); return; }
     if (!this.loggedIn || !navigator.onLine) return;
+    await this.refreshAuth();
     if (!this._subscribed) this.startRealtime();
     // Falls Echtzeit-Nachrichten verloren gingen (Handy im Standby): Einstellungen jede Minute prüfen
     if (this.familyId && this.ready && Date.now() - (this._famCheck || 0) > 60000) {

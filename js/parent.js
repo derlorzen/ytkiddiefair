@@ -58,7 +58,7 @@ function renderParent() {
     ['🐕', 'Haustier füttern', 5], ['📚', 'Buch anschauen', 10], ['🧩', 'Puzzle machen', 10], ['🚲', 'Fahrrad fahren', 15],
   ].filter(([, title]) => !s.tasks.some((t) => t.title === title));
 
-  $('#parent-body').innerHTML = `
+  $('#parent-body').innerHTML = `${lostLoginHtml()}
   ${reqPanel}
 
   ${Live.panelHtml()}
@@ -234,6 +234,17 @@ async function relockIfFreed() {
   try { await Native.call('setKiosk', { enabled: true }); } catch { /* egal */ }
 }
 
+/** Hinweis, wenn dieses Gerät die Anmeldung verloren hat (dann gleicht es nichts mehr ab). */
+function lostLoginHtml() {
+  if (Sync.loggedIn || !Sync.lostLogin) return '';
+  return `<section class="panel attention">
+    <h2>⚠️ Dieses Gerät ist nicht mehr angemeldet</h2>
+    <p>Die Anmeldung (${esc(Sync.lostLogin)}) ist abgelaufen. Solange zeigt dieses Gerät seine eigenen, alten Kanäle
+      und bekommt keine Änderungen von den anderen Geräten. Bitte einmal neu anmelden – danach ist alles wieder gleich.</p>
+    <button class="btn primary" data-go="account">Neu anmelden</button>
+  </section>`;
+}
+
 function accountSummaryHtml() {
   if (!Sync.configured) {
     return `<p class="hint">Mit einem Elternkonto sind Kanäle, Aufgaben und das Zeitkonto auf allen Tablets gleich –
@@ -244,7 +255,8 @@ function accountSummaryHtml() {
     return `<p class="hint">Server: ${esc(Sync.url)}</p><button class="btn primary" data-go="account">Anmelden / Konto erstellen</button>`;
   }
   const st = Sync.status === 'ok' ? `✅ synchronisiert ${Sync.lastSync ? fmtTime(Sync.lastSync) : ''}` : Sync.status === 'fehler' ? '⚠️ Verbindungsproblem – wird erneut versucht' : '';
-  return `<p>Angemeldet als <b>${esc(Sync.email)}</b><br><small class="muted">${st}</small></p>
+  const nSrc = settings.sources.length;
+  return `<p>Angemeldet als <b>${esc(Sync.email)}</b><br><small class="muted">${st} · ${nSrc} ${nSrc === 1 ? 'Kanal/Video' : 'Kanäle/Videos'} freigegeben</small></p>
     <div class="row role-pick">
       <label class="switch"><input type="radio" name="role" data-act="role" value="kid" ${device.role === 'kid' ? 'checked' : ''}> 👶 Dieses Gerät ist für mein Kind</label>
       <label class="switch"><input type="radio" name="role" data-act="role" value="parent" ${device.role === 'parent' ? 'checked' : ''}> 📱 Dieses Gerät gehört mir (Eltern)</label>
@@ -534,7 +546,7 @@ function renderAccount() {
   body.innerHTML = `<div class="big-emoji">👤</div><h1>${reg ? 'Elternkonto erstellen' : 'Mit Elternkonto anmelden'}</h1>
     ${server}
     <form id="acc-form" class="acc-form" autocomplete="on">
-      <input class="field" id="acc-email" type="email" placeholder="E-Mail" autocomplete="email" required>
+      <input class="field" id="acc-email" type="email" placeholder="E-Mail" autocomplete="email" required value="${esc(Sync.lostLogin && Sync.lostLogin !== "?" ? Sync.lostLogin : "")}">
       <input class="field" id="acc-pass" type="password" placeholder="Passwort (mind. 8 Zeichen)" minlength="8" autocomplete="${reg ? 'new-password' : 'current-password'}" required>
       <button class="btn primary big" type="submit">${reg ? 'Konto erstellen' : 'Anmelden'}</button>
     </form>
