@@ -9,7 +9,7 @@ const Calm = {
     this.onDone = onDone || null;
     const el = this.el = document.createElement('div');
     el.className = 'calm';
-    el.innerHTML = `<button class="icon-btn calm-x" aria-label="Schließen">✕</button>
+    el.innerHTML = `<div class="calm-stars"></div><div class="calm-cloud c1"></div><div class="calm-cloud c2"></div><button class="icon-btn calm-x" aria-label="Schließen">✕</button>
       <div class="calm-sky"><div class="calm-balloon"><span>🎈</span></div><p class="calm-word"></p></div>
       <button class="btn big primary calm-done" hidden>✓ Fertig</button>`;
     document.body.appendChild(el);

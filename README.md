@@ -159,7 +159,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | 🤖 **Robo-Pfad** | Programmieren: Befehle aneinanderreihen, Schleifen, Drehen, eigene „Zaubersprüche“ (Funktionen) | 60 |
 | 🔢 **Zahlenzauber** | Zählen, Plus und Minus bis 20, Zahlenhäuser, Rechenpyramiden, Waage, Geld, Teilen | 40 |
 | 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
-| 🧱 **Klotzkiste** | Endlos-Spiel: fallende Klötze drehen und Reihen füllen. Zwei Startarten (kleine Klötze aus drei Steinen, später kommen große dazu; oder gleich alle großen). Mit jeder Stufe wird es schneller. Für volle Reihen, mehrere Reihen auf einmal und Edelsteine gibt es Sterne, die als Bilder gezeigt werden (10 kleine = 1 großer Stern, 100 = Pokal) und sich auf einem Sternenkonto sammeln. | 32 |
+| 🧱 **Klotzkiste** | Endlos-Spiel: fallende Klötze drehen und Reihen füllen. Zwei Startarten (kleine Klötze aus drei Steinen, später kommen große dazu; oder gleich alle großen). Mit jeder Stufe wird es schneller. Für volle Reihen, mehrere Reihen auf einmal und Edelsteine gibt es Sterne, die als Bilder gezeigt werden (10 kleine = 1 großer Stern, 100 = Pokal) und sich auf einem Sternenkonto sammeln. | endlos |
 | 🧭 **Bruno der Forscher** | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
 | 🦉 **Eulen-Wache** | Impulskontrolle: nur beim richtigen Bild tippen, bei anderen warten; Regelwechsel, Ampel (erst bei Grün) | 30 |
 | 🚂 **Merk-Zug** | Arbeitsgedächtnis: Tiere im Zug merken – vorwärts, fehlendes Tier, nach Wagenfarbe, rückwärts; Länge passt sich an | 30 |
@@ -173,6 +173,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - **Auswertung** im Elternbereich: Minuten pro Tag (YouTube/Spiele) der letzten 7 Tage und je Spiel ein Vergleich mit der Vorwoche (geschaffte Level, Trefferquote, bei Eulen-Wache Reaktionszeit und vorschnelles Tippen, bei Merk-Zug die Merkspanne). Beobachtungen, keine Diagnose.
 - Die Live-Ansicht zeigt, welches Spiel und Level gerade läuft. Spiele erscheinen auch im Verlauf.
 - **Grafik und Ton:** Bruno läuft mit PixiJS (WebGL, sonst Canvas) und Kenney-Grafiken, die Dinos stammen aus einem freien Dino-Set. Die Klotzkiste nutzt Kenney-Puzzle-Kacheln mit Edelsteinen und Funkel-Effekten. Alle Spiele haben echte Geräusche; Bruno, Klotzkiste und Ruhe-Ecke haben Hintergrundmusik, die beim Vorlesen leiser wird. Musik lässt sich im Elternbereich (🎮 Spiele) abschalten, alle Töne über den 🔊-Knopf. Quellen und Lizenzen: `assets/CREDITS.md`.
+- **Gestaltung aller Spiele:** Titelbilder in der Übersicht, Kulissen hinter den Spielen, Kenney-Tiere statt Emoji (Merk-Zug, Logik-Detektiv, Eulen-Wache, Buchstabenland), Robo als Kenney-Roboter mit Blickrichtung, bunte Antwort-Knöpfe, Sternen-Funken bei richtigen Antworten, Sternen-Konfetti beim Gewinnen, Abendhimmel in der Ruhe-Ecke.
 - Steuerung: Touch auf Tablets und Handys, Pfeiltasten und OK auf der Fire-TV-Fernbedienung, Tastatur im Browser.
 
 ## Android-App (Tablet, Fire-Tablet, Fire TV)

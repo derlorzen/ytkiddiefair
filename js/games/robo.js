@@ -9,6 +9,10 @@
   const DIRS = { U: [0, -1], R: [1, 0], D: [0, 1], L: [-1, 0] };
   const DIR_ORDER = ['U', 'R', 'D', 'L'];
   const ICON = { U: '⬆️', D: '⬇️', L: '⬅️', R: '➡️', F: '⏫', TL: '↩️', TR: '↪️', FN: '⭐' };
+  const RA = 'assets/games/robo/';
+  const GEMS = ['gemBlue', 'gemRed', 'gemGreen', 'gemYellow'];
+  // Blickrichtung 0 hoch, 1 rechts, 2 runter, 3 links → Bild
+  const FACE = ['back', 'side', 'idle', 'side'];
   const SAY = { U: 'hoch', D: 'runter', L: 'links', R: 'rechts', F: 'vorwärts', TL: 'links drehen', TR: 'rechts drehen', FN: 'Zauberspruch' };
 
   const WORLDS = [
@@ -220,16 +224,29 @@
     const tiles = [];
     for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) {
       const c = map.grid[y][x];
-      const d = el('div', 'rt ' + ({ '#': 'rock', '~': 'water', F: 'flag', G: 'gem' }[c] || ''), { '#': '🪨', '~': '🌊', F: '🏁', G: '💎' }[c] || '');
+      const img = (n, cls = '') => `<img class="rt-img ${cls}" src="${RA}${n}.webp" alt="" draggable="false">`;
+      const d = el('div', 'rt ' + ({ '#': 'rock', '~': 'water', F: 'flag', G: 'gem' }[c] || '') + ((x + y) % 2 ? ' alt' : ''),
+        ({ '#': img((x + y) % 3 ? 'rock' : 'bush'), '~': '', F: img('flag1', 'f1') + img('flag2', 'f2'), G: img(GEMS[(x * 3 + y) % GEMS.length], 'gemimg') }[c] || ''));
       d.style.gridColumn = x + 1; d.style.gridRow = y + 1;
       board.appendChild(d); tiles.push(d);
     }
-    const robot = el('div', 'robo-bot', '<span class="bot">🤖</span><span class="bot-dir"></span>');
+    const robot = el('div', 'robo-bot', `<img class="bot" src="${RA}robot_idle.webp" alt="Robo" draggable="false"><span class="bot-dir"></span>`);
+    const botImg = robot.querySelector('.bot');
+    ['back', 'side', 'idle', 'walk0', 'walk1', 'cheer0', 'cheer1', 'hurt'].forEach((n) => { const im = new Image(); im.src = RA + 'robot_' + n + '.webp'; });
+    let walkK = 0;
+    function face(pose) {
+      const f = pose || FACE[sim.face];
+      const src = RA + 'robot_' + (f === 'side' && pose == null && walkK ? 'walk' + (walkK % 2) : f) + '.webp';
+      if (botImg.getAttribute('src') !== src) botImg.setAttribute('src', src);
+      botImg.classList.toggle('flip', sim.face === 3 && !pose);
+    }
     board.appendChild(robot);
     const tileAt = (x, y) => tiles[y * map.W + x];
 
-    const sim = { x: 0, y: 0, d: 0, gems: new Set() };
+    const sim = { x: 0, y: 0, d: 0, face: 2, gems: new Set() };
     function placeRobot(anim = true) {
+      if (rel) sim.face = sim.d;
+      face();
       robot.style.transition = anim ? '' : 'none';
       robot.style.transform = `translate(${sim.x * 100}%, ${sim.y * 100}%)`;
       robot.querySelector('.bot-dir').style.transform = `rotate(${sim.d * 90}deg)`;
@@ -237,7 +254,8 @@
       if (!anim) { void robot.offsetWidth; robot.style.transition = ''; }
     }
     function resetSim() {
-      sim.x = map.start[0]; sim.y = map.start[1]; sim.d = L.dir0; sim.gems.clear();
+      sim.x = map.start[0]; sim.y = map.start[1]; sim.d = L.dir0; sim.face = rel ? L.dir0 : 2; walkK = 0; sim.gems.clear();
+      robot.classList.remove('cheer');
       tiles.forEach((t) => t.classList.remove('taken', 'trail'));
       placeRobot(false);
     }
@@ -349,14 +367,19 @@
         const dir = s.cmd === 'F' ? DIR_ORDER[sim.d] : s.cmd;
         nx += DIRS[dir][0]; ny += DIRS[dir][1];
         if (nx < 0 || ny < 0 || nx >= map.W || ny >= map.H || '#~'.includes(map.grid[ny][nx])) {
-          robot.classList.add('bump'); sfx('bump');
+          robot.classList.add('bump'); sfx('bump'); face('hurt');
           setTimeout(() => robot.classList.remove('bump'), 400);
           api.say(nx < 0 || ny < 0 || nx >= map.W || ny >= map.H ? 'Hoppla, da ist der Rand!' : 'Aua, da ist ein Hindernis!');
           return finish(false, true);
         }
         tileAt(sim.x, sim.y).classList.add('trail');
+        if (!rel) sim.face = DIR_ORDER.indexOf(dir);
+        walkK++;
         sim.x = nx; sim.y = ny; placeRobot(); sfx('step');
-        if (map.grid[ny][nx] === 'G' && !sim.gems.has(nx + ',' + ny)) { sim.gems.add(nx + ',' + ny); tileAt(nx, ny).classList.add('taken'); sfx('coin'); }
+        if (map.grid[ny][nx] === 'G' && !sim.gems.has(nx + ',' + ny)) {
+          sim.gems.add(nx + ',' + ny); tileAt(nx, ny).classList.add('taken'); sfx('gem');
+          const r = tileAt(nx, ny).getBoundingClientRect(); setTimeout(() => Fx.burst(r.left + r.width / 2, r.top + r.height / 2, 10), 250);
+        }
         const gemsLeft = tiles.filter((t, j) => map.grid[Math.floor(j / map.W)][j % map.W] === 'G').length - sim.gems.size;
         if (nx === map.flag[0] && ny === map.flag[1] && gemsLeft === 0) { state.timer = setTimeout(() => finish(true), 400); return; }
         state.timer = setTimeout(tick, 420);
@@ -368,16 +391,21 @@
       state.running = false; stage.classList.remove('running');
       stage.querySelectorAll('.rchip.now').forEach((c) => c.classList.remove('now'));
       if (won) {
+        walkK = 0; robot.classList.add('cheer'); face('cheer0');
+        let ck = 0; const cheerT = setInterval(() => { if (!robot.isConnected) return clearInterval(cheerT); face('cheer' + (++ck % 2)); if (ck > 6) clearInterval(cheerT); }, 220);
+        const fr = tileAt(map.flag[0], map.flag[1]).getBoundingClientRect(); Fx.burst(fr.left + fr.width / 2, fr.top + fr.height / 2, 16);
         const used = countTokens(state.main) + (L.fn ? countTokens(state.fn) : 0);
         let stars;
         if (Number.isFinite(L.slots)) stars = countTokens(state.main) <= L.par && (!L.fn || countTokens(state.fn) <= L.fnPar) ? 3 : 2;
         else stars = used <= L.opt ? 3 : used <= L.opt + 2 ? 2 : 1;
-        return api.win(stars);
+        state.timer = setTimeout(() => api.win(stars), 900);
+        return;
       }
       if (!bumped) {
         const gemsTotal = map.grid.flat().filter((c) => c === 'G').length;
         api.say(sim.gems.size < gemsTotal ? 'Es fehlen noch Edelsteine.' : 'Robo ist noch nicht an der Flagge. Was fehlt noch?');
       }
+      if (!bumped) face('think');
       setTimeout(() => { if (!state.running) resetSim(); }, 1300);
     }
 

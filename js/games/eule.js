@@ -14,7 +14,7 @@
     { e: '🐸', n: 'der Frosch', t: ['swim'] }, { e: '🐌', n: 'die Schnecke', t: [] }, { e: '🦊', n: 'der Fuchs', t: [] },
     { e: '🐘', n: 'der Elefant', t: [] }, { e: '🦒', n: 'die Giraffe', t: [] }, { e: '🍎', n: 'der Apfel', t: ['red'] },
     { e: '🍓', n: 'die Erdbeere', t: ['red'] }, { e: '🚒', n: 'das Feuerwehrauto', t: ['red'] }, { e: '🌹', n: 'die Rose', t: ['red'] },
-    { e: '🍒', n: 'die Kirschen', t: ['red'] },
+    { e: '🍒', n: 'die Kirschen', t: ['red'] }, { e: '🐧', n: 'der Pinguin', t: ['swim'] }, { e: '🐼', n: 'der Panda', t: [] },
   ];
   const ANIMALS = ITEMS.filter((x) => !['🍎', '🍓', '🚒', '🌹', '🍒'].includes(x.e));
   const TAG = {
@@ -22,7 +22,7 @@
     swim: { icon: '💧', ex: ['🐟', '🐳', '🦆'], say: 'Tiere, die schwimmen können', short: 'schwimmen' },
     red: { icon: '🟥', ex: ['🍎', '🦀', '🚒'], say: 'alles, was rot ist', short: 'rot' },
   };
-  const ONE = ['🐸', '🐶', '🐱', '🦊', '🐘', '🐢', '🐌', '🐮'];
+  const ONE = ['🐸', '🐶', '🐷', '🦒', '🐘', '🐧', '🐼', '🐮'];
 
   /* ---------- Level ---------- */
   // rule: { k: 'one'|'tag'|'notone'|'nottag', v }   wait: Ampel-Modus
@@ -58,10 +58,10 @@
   function ruleCard(rule) {
     const ok = (x) => `<span class="er-ok">${x}</span>`, no = (x) => `<span class="er-no">${x}</span>`;
     if (rule.k === 'all') return ok('👆 alle');
-    if (rule.k === 'one') return ok(rule.v);
-    if (rule.k === 'tag') return ok(`${TAG[rule.v].icon}<small>${TAG[rule.v].ex.join('')}</small>`);
-    if (rule.k === 'notone') return ok('👆 alle') + no(rule.v);
-    return ok('👆 alle') + no(`${TAG[rule.v].icon}<small>${TAG[rule.v].ex.join('')}</small>`);
+    if (rule.k === 'one') return ok(ani(rule.v));
+    if (rule.k === 'tag') return ok(`${TAG[rule.v].icon}<small>${TAG[rule.v].ex.map((e) => ani(e)).join('')}</small>`);
+    if (rule.k === 'notone') return ok('👆 alle') + no(ani(rule.v));
+    return ok('👆 alle') + no(`${TAG[rule.v].icon}<small>${TAG[rule.v].ex.map((e) => ani(e)).join('')}</small>`);
   }
 
   /* ---------- Spiel ---------- */
@@ -71,7 +71,7 @@
     const slow = first ? 1.35 : 1;
     const pool = L.pool || (L.rules.some((r) => r.k === 'tag' || r.k === 'nottag') ? ITEMS : ANIMALS);
     stage.innerHTML = `<div class="eule">
-      <div class="eule-top"><span class="eule-owl">🦉</span><div class="eule-rule"></div></div>
+      <div class="eule-top"><span class="eule-owl">${ani('🦉')}</span><div class="eule-rule"></div></div>
       <div class="g-progress"></div>
       <button class="eule-field" aria-label="Tippen"><span class="eule-light" hidden></span><span class="eule-item"></span><span class="eule-fb"></span></button>
       <div class="eule-start"><button class="btn big primary">▶ Los geht's</button></div>
@@ -127,7 +127,7 @@
     }
     function show(t) {
       drawProg(); tapped = false; feedback('', '');
-      itemEl.textContent = t.it.e; itemEl.classList.remove('in'); void itemEl.offsetWidth; itemEl.classList.add('in');
+      itemEl.innerHTML = ani(t.it.e); itemEl.classList.remove('in'); void itemEl.offsetWidth; itemEl.classList.add('in');
       if (L.wait) {
         phase = 'red'; light.hidden = false; light.className = 'eule-light red';
         later(() => { phase = 'go'; light.className = 'eule-light green'; shownAt = performance.now(); later(() => end(t), L.win * slow); }, 700 + Math.random() * 1800);
@@ -170,7 +170,7 @@
       later(() => { itemEl.textContent = ''; light.hidden = true; next(); }, 450);
     }
     function finish() {
-      phase = 'idle'; itemEl.textContent = '🦉'; light.hidden = true;
+      phase = 'idle'; itemEl.innerHTML = ani('🦉'); light.hidden = true;
       const n = trials.length;
       if (errors > n / 3) {
         api.say('Das war noch knifflig. Wir üben das gleich nochmal – du schaffst das!');

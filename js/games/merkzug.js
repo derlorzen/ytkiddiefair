@@ -3,10 +3,11 @@
 'use strict';
 
 (() => {
+  // nur Tiere, die es als Kenney-Bild gibt (siehe ani() in kit.js)
   const ANIMALS = [
-    ['🐶', 'Hund'], ['🐱', 'Katze'], ['🐭', 'Maus'], ['🐰', 'Hase'], ['🦊', 'Fuchs'], ['🐻', 'Bär'], ['🐼', 'Panda'],
-    ['🐯', 'Tiger'], ['🦁', 'Löwe'], ['🐮', 'Kuh'], ['🐷', 'Schwein'], ['🐸', 'Frosch'], ['🐵', 'Affe'], ['🐔', 'Huhn'],
-    ['🐧', 'Pinguin'], ['🦄', 'Einhorn'], ['🐘', 'Elefant'], ['🦒', 'Giraffe'],
+    ['🐶', 'Hund'], ['🐰', 'Hase'], ['🐻', 'Bär'], ['🐼', 'Panda'], ['🐮', 'Kuh'], ['🐷', 'Schwein'], ['🐸', 'Frosch'],
+    ['🐵', 'Affe'], ['🐔', 'Huhn'], ['🐧', 'Pinguin'], ['🐘', 'Elefant'], ['🦒', 'Giraffe'], ['🦆', 'Ente'], ['🦓', 'Zebra'],
+    ['🐴', 'Pferd'], ['🦉', 'Eule'], ['🐊', 'Krokodil'], ['🦜', 'Papagei'],
   ];
   const COLORS = [['#ff5d73', 'roten'], ['#5b8def', 'blauen'], ['#ffd23f', 'gelben'], ['#2ec4b6', 'grünen'], ['#a66cff', 'lila'], ['#ff9f43', 'orangen']];
 
@@ -24,7 +25,7 @@
     const first = api.indexInWorld === 0;
     stage.innerHTML = `<div class="merk">
       <div class="g-progress"></div>
-      <div class="merk-scene"><div class="merk-train"></div><div class="merk-tunnel" hidden>⛰️</div></div>
+      <div class="merk-scene"><div class="merk-train"></div><div class="merk-tunnel" hidden><i></i></div></div>
       <div class="merk-q"></div>
       <div class="merk-pool g-choices"></div>
       <div class="eule-start merk-start"><button class="btn big primary">▶ Los geht's</button></div>
@@ -48,8 +49,8 @@
     const typeOf = () => (L.type === 'mix' ? pick(['fwd', 'missing', 'color', 'back']) : L.type);
 
     function wagons(list, { hide = false, empty = false } = {}) {
-      return `<span class="loco">🚂</span>` + list.map((a, k) => `<span class="wagon" style="--wc:${COLORS[k % COLORS.length][0]}" data-k="${k}">
-        <b>${empty ? '' : hide ? '❓' : a[0]}</b></span>`).join('');
+      return `<span class="loco" aria-label="Lok"><i class="lo-chim"></i><i class="lo-cab"></i><i class="lo-body"></i><i class="lo-w w1"></i><i class="lo-w w2"></i><i class="lo-smoke"></i></span>` + list.map((a, k) => `<span class="wagon" style="--wc:${COLORS[k % COLORS.length][0]}" data-k="${k}">
+        <b>${empty ? '' : hide ? '❓' : ani(a[0])}</b></span>`).join('');
     }
     function startRound() {
       if (round >= ROUNDS) return finish();
@@ -62,7 +63,7 @@
       if (round === 0 || first) say(round === 0 ? 'Schau genau!' : '');
       const step = L.show;
       train.forEach((a, k) => at(() => {
-        trainEl.querySelector(`[data-k="${k}"] b`).textContent = a[0];
+        trainEl.querySelector(`[data-k="${k}"] b`).innerHTML = ani(a[0]);
         sfx('step'); if (L.names) api.say(a[1]);
       }, 700 + k * step));
       at(() => hideTrain(type, train), 700 + train.length * step + 900);
@@ -82,13 +83,13 @@
         let pos = 0;
         say(type === 'back' ? 'Und jetzt rückwärts! Welches Tier saß ganz hinten?' : 'Welche Tiere saßen im Zug? Fang vorne an, bei der Lok.');
         qEl.innerHTML = type === 'back' ? '⬅️ 🔁' : '🚂 ➡️';
-        poolEl.innerHTML = opts.map((a, k) => `<button class="g-choice" data-o="${k}">${a[0]}</button>`).join('');
+        poolEl.innerHTML = opts.map((a, k) => `<button class="g-choice" data-o="${k}" aria-label="${a[1]}">${ani(a[0])}</button>`).join('');
         poolEl.onclick = (e) => {
           const b = e.target.closest('[data-o]'); if (!b || b.disabled || phase !== 'ask') return;
           const a = opts[b.dataset.o];
           if (a === want[pos]) {
             const slot = type === 'back' ? train.length - 1 - pos : pos;
-            trainEl.querySelector(`[data-k="${slot}"] b`).textContent = a[0];
+            trainEl.querySelector(`[data-k="${slot}"] b`).innerHTML = ani(a[0]);
             b.disabled = true; b.classList.add('used'); sfx('click'); pos++;
             if (pos === want.length) result(true, type);
           } else {
@@ -114,7 +115,7 @@
       }
     }
     function choose(opts, right, reveal, type) {
-      poolEl.innerHTML = opts.map((a, k) => `<button class="g-choice" data-o="${k}">${a[0]}</button>`).join('');
+      poolEl.innerHTML = opts.map((a, k) => `<button class="g-choice" data-o="${k}" aria-label="${a[1]}">${ani(a[0])}</button>`).join('');
       poolEl.onclick = (e) => {
         const b = e.target.closest('[data-o]'); if (!b || phase !== 'ask') return;
         phase = 'reveal'; reveal();

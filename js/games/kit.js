@@ -116,7 +116,99 @@ const Sfx = {
     if (n) n();
   },
 };
-const sfx = (n, o) => Sfx.play(n, o);
+
+/* ---------- Effekte: Sternen-Funken bei richtigen Antworten, Konfetti beim Gewinnen ---------- */
+const Fx = {
+  cv: null, g: null, parts: [], raf: 0, img: null, d: 1, lastX: 0, lastY: 0, lastT: 0,
+  ensure() {
+    if (this.cv) return true;
+    try {
+      const c = document.createElement('canvas'); c.className = 'fx-layer'; document.body.appendChild(c);
+      this.cv = c; this.g = c.getContext('2d');
+      this.img = new Image(); this.img.src = 'assets/ui/star.png';
+      const rs = () => { this.d = Math.min(2, window.devicePixelRatio || 1); c.width = innerWidth * this.d; c.height = innerHeight * this.d; };
+      rs(); addEventListener('resize', rs);
+      return true;
+    } catch { return false; }
+  },
+  calm() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; },
+  /** Wo wurde zuletzt getippt? Sonst das fokussierte Element (Fernbedienung), sonst die Mitte. */
+  where() {
+    if (performance.now() - this.lastT < 1500) return [this.lastX, this.lastY];
+    const a = document.activeElement;
+    if (a && a !== document.body && a.getBoundingClientRect) { const r = a.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height / 2]; }
+    return [innerWidth / 2, innerHeight / 2];
+  },
+  burst(x, y, n = 14) {
+    if (!this.ensure()) return;
+    if (x == null) [x, y] = this.where();
+    if (this.calm()) n = Math.min(n, 5);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, v = 220 + Math.random() * 260;
+      this.parts.push({ k: 'star', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, g: 700, life: 0, max: 650 + Math.random() * 350, r: 14 + Math.random() * 14, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 10 });
+    }
+    for (let i = 0; i < 6; i++) this.parts.push({ k: 'ring', x, y, life: 0, max: 450, r: 10 + i * 8 });
+    this.run();
+  },
+  confetti(n = 90) {
+    if (!this.ensure()) return;
+    if (this.calm()) n = 20;
+    const cols = ['#ff5d73', '#5b8def', '#ffd23f', '#2ec4b6', '#a66cff', '#ff9f43'];
+    for (let i = 0; i < n; i++) {
+      const star = i % 3 === 0;
+      this.parts.push({ k: star ? 'star' : 'bit', col: cols[i % cols.length], x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.6, vx: (Math.random() - 0.5) * 80, vy: 120 + Math.random() * 160, g: 90, life: 0, max: 3200, r: star ? 16 + Math.random() * 14 : 8 + Math.random() * 6, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 8, sway: Math.random() * 6 });
+    }
+    this.run();
+  },
+  run() {
+    if (this.raf) return;
+    let last = performance.now();
+    const f = (t) => {
+      const dt = Math.min(50, t - last); last = t;
+      const g = this.g, d = this.d;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height);
+      this.parts = this.parts.filter((p) => (p.life += dt) < p.max);
+      for (const p of this.parts) {
+        const s = dt / 1000; const a = Math.max(0, 1 - p.life / p.max);
+        if (p.k === 'ring') {
+          g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = a * 0.6; g.strokeStyle = '#ffd34d'; g.lineWidth = 4;
+          g.beginPath(); g.arc(p.x, p.y, p.r + (p.life / p.max) * 60, 0, 7); g.stroke(); continue;
+        }
+        p.vy += p.g * s; p.x += (p.vx + (p.sway ? Math.sin(p.life / 300 + p.sway) * 40 : 0)) * s; p.y += p.vy * s; p.rot += p.spin * s;
+        g.setTransform(d, 0, 0, d, p.x * d, p.y * d); g.rotate(p.rot); g.globalAlpha = p.k === 'bit' ? Math.min(1, a * 3) : a;
+        if (p.k === 'star' && this.img.complete && this.img.naturalWidth) g.drawImage(this.img, -p.r, -p.r, p.r * 2, p.r * 2);
+        else { g.fillStyle = p.col || '#ffd34d'; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); }
+      }
+      g.globalAlpha = 1;
+      if (this.parts.length) this.raf = requestAnimationFrame(f);
+      else { this.raf = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); }
+    };
+    this.raf = requestAnimationFrame(f);
+  },
+  clear() { this.parts = []; },
+};
+document.addEventListener('pointerdown', (e) => { Fx.lastX = e.clientX; Fx.lastY = e.clientY; Fx.lastT = performance.now(); }, true);
+window.Fx = Fx;
+const sfx = (n, o) => {
+  if (n === 'good') Fx.burst();
+  else if (n === 'win') Fx.confetti();
+  return Sfx.play(n, o);
+};
+
+/* ---------- Tierbilder (Kenney Animal Pack, CC0) statt Emoji, wo es eins gibt ---------- */
+const ANIMAL_IMG = {
+  '🐶': 'dog', '🐰': 'rabbit', '🐻': 'bear', '🐼': 'panda', '🐮': 'cow', '🐷': 'pig', '🐸': 'frog', '🐵': 'monkey', '🐒': 'monkey',
+  '🐔': 'chicken', '🐧': 'penguin', '🐘': 'elephant', '🦒': 'giraffe', '🦆': 'duck', '🦉': 'owl', '🐳': 'whale', '🐋': 'whale',
+  '🐊': 'crocodile', '🦓': 'zebra', '🐴': 'horse', '🐐': 'goat', '🦏': 'rhino', '🦛': 'hippo', '🐍': 'snake', '🦜': 'parrot',
+  '🐤': 'chick', '🐥': 'chick', '🦍': 'gorilla', '🦬': 'buffalo', '🦭': 'walrus', '🦥': 'sloth', '🫎': 'moose',
+};
+/** Bild für ein Tier-Emoji (rundes Kenney-Tier) oder das Emoji in einem runden Abzeichen. */
+function ani(e, cls = '') {
+  const n = ANIMAL_IMG[e];
+  return n ? `<img class="ani ${cls}" src="assets/ui/animals/${n}.webp" alt="" draggable="false">` : `<span class="ani emo ${cls}">${e}</span>`;
+}
+window.ani = ani;
+
 
 /* ---------- Hintergrundmusik: leise, in Schleife, wird beim Vorlesen noch leiser ---------- */
 const Music = {
@@ -193,6 +285,7 @@ const GameKit = {
   recIds: store.get('kk.gameRecs', {}),
 
   register(g) {
+    if (!g.cover && ['robo', 'zahlen', 'buchstaben', 'klotz', 'bruno', 'eule', 'merkzug', 'logik'].includes(g.id)) g.cover = 'assets/ui/covers/' + g.id + '.webp';
     if (g.endless) g.worlds.forEach((w) => { w.levels = 1; });
     g.total = g.worlds.reduce((a, w) => a + w.levels, 0);
     this.games.push(g);
@@ -366,7 +459,7 @@ const GameKit = {
       const starsHtml = g.endless ? starPile(this.bankTotal(g.id), { cls: 'sp-card' }) : `⭐ ${st} / ${max}`;
       const locked = !this.isFree(g) && gameRemainingSec() <= 0;
       return `<button class="game-card ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
-        <span class="gc-emoji">${g.emoji}</span>
+        ${g.cover ? `<img class="gc-cover" src="${g.cover}" alt="" draggable="false">` : `<span class="gc-emoji">${g.emoji}</span>`}
         <b>${esc(g.title)}</b>
         <small>${esc(g.short)}</small>
         <span class="gc-stars">${starsHtml}${this.isFree(g) ? ' · 🧠 zählt nicht zur Zeit' : ''}</span>
@@ -406,13 +499,13 @@ const GameKit = {
       for (let k = 0; k < w.levels; k++, i++) {
         const s = st[i] || 0; const open = this.unlocked(g.id, i);
         btns.push(`<button class="lvl ${s ? 'done' : ''}" data-lvl="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}">
-          <b>${open ? i + 1 : '🔒'}</b><small>${s ? '⭐'.repeat(s) : open ? '·' : ''}</small></button>`);
+          <b>${open ? i + 1 : '🔒'}</b><small>${s ? '<img src="assets/ui/star.png" alt="">'.repeat(s) : open ? '·' : ''}</small></button>`);
       }
       return `<section class="world"><h2 class="world-say" data-wsay="${esc(w.name + '. ' + (w.desc || ''))}" role="button" tabindex="0">${w.emoji} ${esc(w.name)} <span class="ear">🔊</span></h2>${w.desc ? `<p class="hint">${esc(w.desc)}</p>` : ''}<div class="lvl-grid">${btns.join('')}</div></section>`;
     }).join('');
     const stage = $('#game-stage');
     stage.className = 'game-stage select';
-    stage.innerHTML = html;
+    stage.innerHTML = (g.cover ? `<div class="sel-cover" style="--gc:${g.color}"><img src="${g.cover}" alt=""><div><b>${esc(g.title)}</b><small>${esc(g.about)}</small></div></div>` : '') + html;
     // zum ersten offenen, noch nicht gelösten Level scrollen
     const next = stage.querySelector('.lvl:not(.done):not([disabled])');
     if (next) setTimeout(() => { next.scrollIntoView({ block: 'center' }); if (document.documentElement.classList.contains('tv')) next.focus(); }, 30);
@@ -454,7 +547,7 @@ const GameKit = {
   stopGame() {
     if (this.inst && this.inst.destroy) { try { this.inst.destroy(); } catch (e) { console.warn(e); } }
     this.inst = null;
-    Speech.stop(); Music.stop();
+    Speech.stop(); Music.stop(); Fx.clear();
     this.logEnd();
   },
 
@@ -468,7 +561,7 @@ const GameKit = {
     Music.pause(); sfx('win');
     const last = i >= g.total - 1;
     const pause = this.winsInRow >= 3 && this.winsInRow % 3 === 0;
-    $('#win-stars').innerHTML = [1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : ''}">⭐</span>`).join('');
+    $('#win-stars').innerHTML = [1, 2, 3].map((k) => `<img class="${k <= stars ? 'on' : ''}" src="assets/ui/star_big.png" alt="${k <= stars ? 'Stern' : ''}">`).join('');
     $('#win-title').textContent = last ? 'Du hast alle Level geschafft! 🏆' : pick(['Super gemacht!', 'Toll!', 'Klasse!', 'Geschafft!', 'Prima!']);
     $('#win-text').textContent = pause
       ? 'Du warst richtig fleißig! Wie wäre es jetzt mit einer Pause? Trink etwas, beweg dich ein bisschen. 🧃'

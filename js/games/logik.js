@@ -4,15 +4,16 @@
 'use strict';
 
 (() => {
+  // Tiere mit Kenney-Bild (ani() in kit.js); g = Geschlecht für der/die/das
   const ANIMALS = [
-    { e: '🐶', n: 'Hund', g: 'm' }, { e: '🐱', n: 'Katze', g: 'f' }, { e: '🐭', n: 'Maus', g: 'f' }, { e: '🐰', n: 'Hase', g: 'm' },
-    { e: '🐸', n: 'Frosch', g: 'm' }, { e: '🐻', n: 'Bär', g: 'm' }, { e: '🦊', n: 'Fuchs', g: 'm' }, { e: '🦆', n: 'Ente', g: 'f' },
-    { e: '🐧', n: 'Pinguin', g: 'm' }, { e: '🐮', n: 'Kuh', g: 'f' },
+    { e: '🐶', n: 'Hund', g: 'm' }, { e: '🐰', n: 'Hase', g: 'm' }, { e: '🐸', n: 'Frosch', g: 'm' }, { e: '🐼', n: 'Panda', g: 'm' },
+    { e: '🦆', n: 'Ente', g: 'f' }, { e: '🐧', n: 'Pinguin', g: 'm' }, { e: '🐮', n: 'Kuh', g: 'f' }, { e: '🐷', n: 'Schwein', g: 'n' },
+    { e: '🦒', n: 'Giraffe', g: 'f' }, { e: '🐔', n: 'Huhn', g: 'n' }, { e: '🐘', n: 'Elefant', g: 'm' }, { e: '🐵', n: 'Affe', g: 'm' },
   ];
   const ORD = ['ersten', 'zweiten', 'dritten', 'vierten', 'fünften'];
   const HOUSE_COL = ['#ff8a80', '#82b1ff', '#ffe082', '#a5d6a7', '#ce93d8'];
   const nom = (a) => (a.g === 'f' ? 'die ' : 'der ') + a.n;
-  const Nom = (a) => (a.g === 'f' ? 'Die ' : 'Der ') + a.n;
+  const Nom = (a) => (a.g === 'f' ? 'Die ' : a.g === 'n' ? 'Das ' : 'Der ') + a.n;
   const dat = (a) => (a.g === 'f' ? 'der ' : 'dem ') + a.n;
 
   // Welten: Anzahl Häuser, erlaubte Hinweisarten
@@ -106,7 +107,7 @@
     };
     const mini = (cells, mark = {}) => `<span class="lg-mini">${cells.map((x, k) => `<i class="${mark[k] || ''}" style="--hc:${HOUSE_COL[k] || '#eee'}">${x || ''}</i>`).join('')}</span>`;
     const pict = (c) => {
-      const A = animals[c.a].e, B = c.b != null ? animals[c.b].e : '', C = c.c2 != null ? animals[c.c2].e : '';
+      const A = ani(animals[c.a].e), B = c.b != null ? ani(animals[c.b].e) : '', C = c.c2 != null ? ani(animals[c.c2].e) : '';
       const row = (k, x) => Array.from({ length: n }, (_, j) => (j === k ? x : ''));
       return {
         at: () => mini(row(c.k, A), { [c.k]: 'yes' }),
@@ -124,14 +125,14 @@
       <div class="lg-clues">${pz.clues.map((c, k) => `<button class="lg-clue" data-c="${k}"><span class="lg-ear">🔊</span>${pict(c)}</button>`).join('')}</div>
       <div class="lg-street"><span class="lg-left">👈<small>links</small></span>
         ${Array.from({ length: n }, (_, k) => `<button class="lg-house" data-h="${k}" style="--hc:${HOUSE_COL[k]}"><span class="lg-roof">${k + 1}</span><span class="lg-slot"></span></button>`).join('')}</div>
-      <div class="lg-pool g-choices">${animals.map((a, k) => `<button class="g-choice lg-token" data-a="${k}">${a.e}</button>`).join('')}</div>
+      <div class="lg-pool g-choices">${animals.map((a, k) => `<button class="g-choice lg-token" data-a="${k}" aria-label="${a.n}">${ani(a.e)}</button>`).join('')}</div>
       <div class="row lg-actions"><button class="btn big" data-x="reset">🧽 Alle zurück</button><button class="btn big primary" data-x="check">✔ Fertig</button></div>
     </div>`;
     const place = Array(n).fill(null);     // Haus → Tier
     let sel = null, errors = 0, done = false;
     const houses = [...stage.querySelectorAll('.lg-house')], tokens = [...stage.querySelectorAll('.lg-token')];
     const draw = () => {
-      houses.forEach((h, k) => { h.querySelector('.lg-slot').textContent = place[k] != null ? animals[place[k]].e : ''; h.classList.toggle('filled', place[k] != null); });
+      houses.forEach((h, k) => { h.querySelector('.lg-slot').innerHTML = place[k] != null ? ani(animals[place[k]].e) : ''; h.classList.toggle('filled', place[k] != null); });
       tokens.forEach((t, a) => { const placed = place.includes(a); t.classList.toggle('used', placed); t.classList.toggle('sel', sel === a); });
     };
     stage.querySelector('.logik').addEventListener('click', (e) => {

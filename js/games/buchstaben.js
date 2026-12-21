@@ -73,7 +73,7 @@
   function taskMeet(L) {
     const e = ex(L);
     return {
-      html: `<div class="meet"><div class="meet-big">${L}<small>${L.toLowerCase()}</small></div>${e ? `<div class="meet-pic">${e[1]}<span>${e[0]}</span></div>` : ''}</div>`,
+      html: `<div class="meet"><div class="meet-big">${L}<small>${L.toLowerCase()}</small></div>${e ? `<div class="meet-pic">${ani(e[1])}<span>${e[0]}</span></div>` : ''}</div>`,
       say: `Das ist das ${L}. ${e ? `${L} wie ${e[0]}.` : ''} Groß sieht es so aus, klein so. Tippe auf das ${L}.`,
       choices: [{ label: L, value: L }], answer: L,
     };
@@ -86,7 +86,7 @@
     const [w, e] = pick(pool);
     const others = shuffle([...set].filter((x) => x !== L)).slice(0, 2);
     const opts = shuffle([L, ...others]);
-    return { html: `<div class="pic-big">${e}</div><div class="g-big-q">Womit fängt <b>${w}</b> an?</div>`, say: `${w}. Womit fängt ${w} an?`,
+    return { html: `<div class="pic-big">${ani(e)}</div><div class="g-big-q">Womit fängt <b>${w}</b> an?</div>`, say: `${w}. Womit fängt ${w} an?`,
       choices: opts.map((x) => ({ label: x, value: x })), answer: L };
   }
   function taskFind(L, set) {
@@ -119,7 +119,7 @@
         const distract = shuffle([...set].filter((c) => !w.includes(c))).slice(0, extra);
         const tiles = shuffle([...w, ...distract]);
         let pos = 0;
-        box.innerHTML = `<div class="pic-big">${e}</div>
+        box.innerHTML = `<div class="pic-big">${ani(e)}</div>
           <div class="build-slots">${[...w].map(() => '<span></span>').join('')}</div>
           <div class="g-choices build">${tiles.map((c, k) => `<button class="g-choice small" data-k="${k}">${c}</button>`).join('')}</div>
           <div class="row" style="justify-content:center"><button class="btn" data-hear>🔊 Wort hören</button></div>`;
