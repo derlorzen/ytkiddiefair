@@ -98,7 +98,7 @@ const DEFAULTS = {
   gameMusic: true,      // leise Hintergrundmusik in Bruno, Klotzkiste und Ruhe-Ecke
   softEnd: true,        // sanftes Ende: Vorwarnung, laufendes Video/Runde darf zu Ende gehen
   warnMin: 5,           // Vorwarnung so viele Minuten vor Schluss (0 = aus)
-  graceVideoMin: 10,    // laufendes Video nur zu Ende, wenn höchstens so lang
+  graceVideoMin: 5,     // Überzeit fürs laufende Video in Minuten (höchstens 5)
   parentClips: true,    // Eltern-Clips im Spiel zeigen
 };
 

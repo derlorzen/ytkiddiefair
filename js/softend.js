@@ -50,11 +50,14 @@ const SoftEnd = {
     let left;
     if (kind === 'video') {
       try { left = player.getDuration() - player.getCurrentTime(); } catch { left = NaN; }
-      const max = Number(settings.graceVideoMin ?? 10) * 60;
-      if (!(left > 0) || left > max) return false;
-      this.last = { kind, until: Date.now() + (left + 30) * 1000 };
+      const max = Math.min(5, Number(settings.graceVideoMin ?? 5)) * 60;
+      if (!(max > 0)) return false;
+      const fits = left > 0 && left <= max;
+      // Höchstens 5 Minuten Überzeit: kurzes Restvideo zu Ende, langes Video endet nach der Frist sanft
+      this.last = { kind, until: Date.now() + (fits ? left + 5 : max) * 1000 };
       this.badge('🌙 Letztes Video');
-      this.announce('lastone', 'Die Zeit ist eigentlich um. Dieses Video darfst du noch zu Ende schauen.', { kind });
+      this.announce('lastone', fits ? 'Die Zeit ist eigentlich um. Dieses Video darfst du noch zu Ende schauen.'
+        : 'Die Zeit ist eigentlich um. Du darfst noch ein kleines bisschen weiterschauen, dann ist Schluss.', { kind });
     } else {
       this.last = { kind, until: Date.now() + 3 * 60_000 };
       this.badge('🌙 Letzte Runde');
