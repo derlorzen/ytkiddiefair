@@ -249,6 +249,19 @@ dann liefert der Server sie mit aus. Updates lassen sich nur mit
 | Kanal mit `@Name` | ❌ (Kanal-ID nötig) | ✅ |
 | Videotitel | meist (über noembed.com) | immer |
 
+## Tests
+
+Automatische Tests liegen in `tests/` und laufen bei jedem Push als GitHub Action („Tests“).
+Sie starten die App, einen frischen PocketBase-Server mit unseren Hooks und Migrationen sowie einen
+Google-Drive-Nachbau und prüfen: alle Spiele starten, Elternbereich passt aufs Handy, sanftes Ende,
+Aufnahme-Ecke (mit simulierter Kamera), Familienrechte, Datensicherung und Google-Drive-Ablauf.
+
+```bash
+cd tests && npm install && npx playwright install chromium
+npm test                      # lädt PocketBase beim ersten Mal nach tests/.cache
+PB_BIN=/pfad/zu/pocketbase npm test   # oder vorhandenes PocketBase verwenden
+```
+
 ## Dateien
 
 - `index.html`, `styles.css`: Bildschirme und Gestaltung

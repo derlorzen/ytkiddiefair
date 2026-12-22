@@ -362,7 +362,7 @@ details summary { cursor: pointer; font-weight: 700; }
 .ptab .badge { position: absolute; top: 2px; right: 6px; font-size: 12px; padding: 0 7px; }
 .ptab:focus-visible { outline: 3px solid var(--primary-dark); outline-offset: 2px; }
 .ptab .ptab-s { display: none; }
-.ptab-page { display: grid; gap: 16px; }
+.ptab-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .ptab-page[hidden] { display: none; }
 .today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .today-card { background: var(--bg); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
