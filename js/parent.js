@@ -203,6 +203,7 @@ function renderParent() {
   </section>
 
   ${Sync.loggedIn ? '<section class="panel" id="family-panel"><h2>👨‍👩‍👦 Eltern in dieser Familie</h2><p class="hint">Lade …</p></section>' : ''}
+  ${Sync.loggedIn ? '<section class="panel" id="backup-panel"><h2>💾 Datensicherung</h2><p class="hint">Lade …</p></section>' : ''}
 
   <section class="panel">
     <h2>🔑 PIN</h2>
@@ -237,6 +238,7 @@ function renderParent() {
   </section>`}`)}`;
   renderToday();
   renderFamily();
+  Backup.render();
   renderClipsPanel();
   if (window.Clips) Clips.refresh().then(() => renderClipsPanel());
   renderNativePanel();
@@ -487,6 +489,8 @@ const parentBody = $('#parent-body');
 
 parentBody.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.dataset.bk === 'file') { const f = el.files[0]; el.value = ''; return Backup.uploadFile(f); }
+  if (el.dataset.bk === 'auto') { Backup.api('/api/kk/gdrive/auto', { method: 'POST', body: { auto: el.checked } }).then(() => Backup.render()).catch(() => toast('Keine Verbindung')); return; }
   if (el.dataset.set) {
     const k = el.dataset.set;
     settings[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Math.max(0, Number(el.value) || 0) : el.value;
@@ -527,6 +531,7 @@ parentBody.addEventListener('keydown', (e) => { if (e.target.id === 'add-src' &&
 parentBody.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ptab) return setParentTab(b.dataset.ptab);
+  if (b.dataset.bk) return Backup.onClick(b);
   if (b.dataset.native) {
     const n = b.dataset.native;
     if (n === 'removeDeviceOwner' && !confirm('Geräteinhaber-Rechte entfernen? Danach ist nur noch die einfache Bildschirm-Fixierung möglich.')) return;

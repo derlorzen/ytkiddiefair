@@ -476,3 +476,14 @@ details.more[open] summary { margin-bottom: 6px; }
 .bye-calm { animation: soft-pulse 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bye-moon, .bye-calm, .soft-badge { animation: none; } }
 .bye-ok { color: var(--text) !important; }
+
+/* ---------- Datensicherung ---------- */
+.bk-drive { background: var(--bg); border-radius: 16px; padding: 12px 14px; display: grid; gap: 10px; justify-items: start; margin-bottom: 6px; }
+.bk-drive.on { box-shadow: inset 4px 0 0 var(--green, #3bb273); }
+.bk-drive-head { display: flex; gap: 10px; align-items: flex-start; }
+.bk-drive-head small { display: block; color: var(--muted); margin-top: 2px; }
+.bk-ic { font-size: 30px; line-height: 1; }
+.bk-files { width: 100%; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+.bk-file { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--card); border-radius: 12px; padding: 6px 6px 6px 12px; }
+.bk-file small { color: var(--muted); margin-left: 6px; }
+.bk-up { cursor: pointer; }

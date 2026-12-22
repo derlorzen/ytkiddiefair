@@ -80,6 +80,29 @@ in `config.js` eintragen oder beim Anmelden in der App angeben.
 - **E-Mail-Versand** (für „Passwort vergessen“) unter *Settings → Mail settings* einrichten.
 - **Backups:** Ordner `pb_data` sichern oder die Backup-Funktion in der Admin-Oberfläche nutzen.
 
+### Datensicherung (je Familie)
+
+Elternbereich → ⚙️ Gerät & Konto → „💾 Datensicherung“. Gesichert werden alle Daten der Familie
+(Einstellungen, Kanäle, Aufgaben, Sterne, Spielstände, Verlauf, Eltern-Videos) als eine JSON-Datei.
+
+- **Als Datei:** „Sicherung herunterladen“ / „Sicherung einspielen“ (Einspielen nur Hauptkonto; ersetzt alle Familiendaten).
+- **Google Drive (optional):** Jede Familie verbindet ihr eigenes Google Drive. Jede Nacht (03:23 Uhr Serverzeit) landet eine
+  Sicherung im Ordner „Kinderkino-Sicherung“; die 20 neuesten bleiben erhalten. Wiederherstellen direkt aus der Liste.
+  Kinderkino nutzt nur das Recht `drive.file` (sieht ausschließlich selbst angelegte Dateien).
+
+Google Drive einmalig für den Server einrichten:
+
+1. console.cloud.google.com → Projekt wählen/anlegen → „APIs & Dienste“ → Bibliothek → **Google Drive API** aktivieren.
+2. „OAuth-Zustimmungsbildschirm“: Typ *Extern*, App-Name „Kinderkino“, Bereich `.../auth/drive.file` hinzufügen,
+   danach **veröffentlichen** („In Produktion“; mit diesem Bereich ist keine Google-Prüfung nötig).
+3. „Anmeldedaten“ → „OAuth-Client-ID“ → Typ **Webanwendung**, autorisierte Weiterleitungs-URI:
+   `https://bruno.lorzen.de/api/kk/gdrive/callback`
+4. In Coolify als Umgebungsvariablen setzen und neu deployen:
+   `KK_GOOGLE_CLIENT_ID`, `KK_GOOGLE_CLIENT_SECRET`, `KK_PUBLIC_URL=https://bruno.lorzen.de`
+
+Ohne diese Variablen gibt es nur Herunterladen/Einspielen als Datei. Zusätzlich empfiehlt sich eine Sicherung des
+ganzen Servers (Ordner `pb_data`, z. B. über die Backup-Funktion im PocketBase-Dashboard unter `/_/`).
+
 ### Zentraler YouTube-Schlüssel
 
 Ist auf dem Server `YT_API_KEY` gesetzt, brauchen die Geräte keinen eigenen Schlüssel. Die App fragt die
@@ -175,6 +198,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - 🌙 **Ruhe-Ecke:** kurze Atemübung mit Ballon (oben in der Spiele-Übersicht und automatisch beim Pause-Knopf).
 - **Zwei Timer:** Spiele haben ein eigenes Zeitkonto (🎮), getrennt von YouTube (⏳); beide sind im Elternbereich unter ⏱️ Zeit & Aufgaben einstellbar. Bonus-Minuten aus Aufgaben gelten wahlweise für beide, nur Videos oder nur Spiele. Unter Heute lässt sich jedes Konto einzeln aufstocken. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
 - Der Fortschritt (Sterne je Level) wird im Konto gespeichert (Collection `progress`) und zwischen den Geräten abgeglichen.
+- **Datensicherung:** als Datei oder automatisch ins eigene Google Drive, Wiederherstellen per Klick (siehe unten).
 - **Sanftes Ende:** Elternbereich → ⏱️ Zeit → „Sanftes Ende“. Vorwarnung (2/5/10 Min. vorher), das laufende Video (höchstens 5 Min. Überzeit) bzw. die laufende Spielrunde (max. 3 Min.) darf zu Ende gehen, danach ein ruhiger Abschluss-Bildschirm mit Vorschlag zur Ruhe-Ecke. Ansagen lassen sich in der Aufnahme-Ecke selbst aufnehmen („Gleich ist Schluss“, „Letztes Mal“).
 - **Eure Videos (Aufnahme-Ecke):** Elternbereich → 🎮 Spiele → „Eure Videos für dein Kind“. Pro Anlass (Lob, Rekord, Mut machen, Aufgabe erledigt, Begrüßung, Zeit ist um, Gute Nacht) kurze Video- oder Sprachclips direkt mit dem Handy aufnehmen. Sie erscheinen in einer runden Blase, z. B. nach einem geschafften Level; mehrere Clips wechseln sich ab. Gespeichert als geschützte Dateien im Familienkonto (nur mit Anmeldung abrufbar), auf den Geräten zwischengespeichert.
 - **Vorlesestimme:** Mit Elternkonto liest „Ramona“ vor, eine freie neuronale Stimme (Piper), die direkt auf dem Kinderkino-Server läuft – auf allen Geräten gleich, auch auf Fire TV. Jeder Satz wird einmal erzeugt und zwischengespeichert. Ist der Server nicht erreichbar, springt die Gerätestimme ein; umstellbar unter 🎮 Spiele → Stimme.
