@@ -72,8 +72,9 @@ in `config.js` eintragen oder beim Anmelden in der App angeben.
 
 ### Empfehlungen
 
-- **Zweiter Elternteil:** Elternbereich → ⚙️ Gerät & Konto → „Einladungscode erstellen“ (24 h gültig, einmal nutzbar).
-  Auf dem anderen Handy: Anmeldeseite → „Ich habe einen Einladungscode“. Jeder hat eigene E-Mail und Passwort,
+- **Zweiter Elternteil:** Elternbereich → ⚙️ Gerät & Konto → „Zugang teilen“ (24 h gültig, einmal nutzbar):
+  Link per Teilen-Menü, WhatsApp oder E-Mail schicken oder kopieren. Der Link öffnet gleich das Beitreten-Formular mit Code;
+  von Hand geht es über Anmeldeseite → „Ich habe einen Einladungscode“. Jeder hat eigene E-Mail und Passwort,
   beide sehen dieselbe Familie; bei Freigaben steht, wer bestätigt hat. Das Hauptkonto kann Eltern wieder entfernen.
 - **Registrierung:** Mit `KK_MAX_USERS=1` ist sie nach dem ersten Elternkonto automatisch geschlossen
   (`server/pb_hooks/signup_limit.pb.js`). Weitere Konten kann der Admin unter `/_/` anlegen.
@@ -276,6 +277,7 @@ PB_BIN=/pfad/zu/pocketbase npm test   # oder vorhandenes PocketBase verwenden
 - `assets/`: Spielgrafiken, Geräusche, Musik (Quellen in `assets/CREDITS.md`); `vendor/pixi-legacy.min.js`: PixiJS für Bruno
 - `games.css`, `js/games/`: Spiele (kit.js = Grundgerüst mit Levelauswahl, Sprachausgabe, Tönen, Fortschritt; je eine Datei pro Spiel)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
+- `tools/bruno_sfx.py`: erzeugt die weichen Geräusche für Bruno
 - `downloads/kinderkino-1.2.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln

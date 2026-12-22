@@ -282,6 +282,31 @@ function renderToday() {
 
 /** Konto-Reiter: Eltern der Familie, Einladungscode, eigener Name. */
 let familyInvite = null;
+/** Einladungslink: öffnet auf dem anderen Handy gleich das Formular mit Code. Hinter #, damit der Code nicht in Server-Logs landet. */
+const inviteLink = (code) => `${location.origin}${location.pathname}#einladung=${encodeURIComponent(code)}`;
+const inviteText = (code) => `Einladung zu Kinderkino: Mit diesem Link bekommst du deinen eigenen Eltern-Zugang.\n${inviteLink(code)}\n\nFalls nach einem Code gefragt wird: ${code}\nGültig 24 Stunden, nur einmal nutzbar.`;
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* ohne Berechtigung: alter Weg */ }
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* nicht möglich */ }
+  ta.remove(); return ok;
+}
+/** Teilen-Menü des Geräts öffnen; false, wenn es keins gibt oder es sich nicht öffnen lässt. */
+async function shareInvite(code) {
+  if (!navigator.share) return false;
+  try { await navigator.share({ title: 'Kinderkino', text: inviteText(code) }); return true; }
+  catch (err) { return err?.name === 'AbortError'; }
+}
+/** Knöpfe zum Weitergeben. In der Android-App sind andere Apps gesperrt, dort bleibt das Kopieren. */
+function inviteShareHtml(code) {
+  const t = encodeURIComponent(inviteText(code));
+  return `<div class="row invite-share">
+      ${navigator.share ? '<button class="btn primary" data-act="fam-share">📤 Teilen</button>' : ''}
+      ${Native.available ? '' : `<a class="btn" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">💬 WhatsApp</a>
+      <a class="btn" href="mailto:?subject=${encodeURIComponent('Einladung zu Kinderkino')}&body=${t}">✉️ E-Mail</a>`}
+      <button class="btn${navigator.share ? '' : ' primary'}" data-act="fam-copy">🔗 Link kopieren</button>
+    </div>`;
+}
 async function renderFamily() {
   const el = $('#family-panel'); if (!el) return;
   let f;
@@ -301,12 +326,13 @@ async function renderFamily() {
       <button class="btn" data-act="fam-name">Speichern</button></div>
     ${isMain ? `<h3 class="sub">Weiteren Elternteil einladen</h3>
     ${inv ? `<div class="invite-box"><small>Einladungscode</small><b class="invite-code">${esc(inv.code)}</b><small>gültig bis ${until(inv.expires)} · nur einmal nutzbar</small></div>
-      <p class="hint">So geht's: Auf dem anderen Handy ${esc(location.host)} öffnen → Elternbereich → „Konto“ → „Ich habe einen Einladungscode“.
-        Dort E-Mail, Passwort und diesen Code eingeben – fertig. Jeder hat sein eigenes Passwort.</p>
-      <div class="row">${navigator.share ? '<button class="btn primary" data-act="fam-share">📤 Code teilen</button>' : ''}<button class="btn" data-act="fam-invite">Neuen Code erstellen</button></div>`
+      ${inviteShareHtml(inv.code)}
+      <p class="hint">Wer den Link öffnet, legt E-Mail und ein eigenes Passwort fest und ist dabei. Schick ihn nur an die Person, die Zugang bekommen soll.
+        Ohne Link: ${esc(location.host)} öffnen → „Anmelden“ → „Ich habe einen Einladungscode“.</p>
+      <div class="row"><button class="btn ghost" data-act="fam-invite">Neuen Code erstellen</button></div>`
     : `<p class="hint">Dein Partner bekommt einen eigenen Zugang mit eigenem Passwort und sieht dieselben Kanäle, Zeiten und Anfragen.</p>
-      <div class="row"><button class="btn primary" data-act="fam-invite">✉️ Einladungscode erstellen</button>
-        ${f.members.length === 1 ? '<button class="btn ghost" data-act="fam-join">Ich habe selbst einen Code</button>' : ''}</div>`}` : ''}`;
+      <div class="row"><button class="btn primary" data-act="fam-invite" data-share="1">📤 Zugang teilen</button>
+        ${f.members.length === 1 ? '<button class="btn ghost" data-act="fam-join">Ich habe selbst einen Code</button>' : ''}</div>`}` : '<p class="hint">Weitere Eltern einladen kann nur das Hauptkonto (👑).</p>'}`;
 }
 
 /** Kindergerät: Sind Kamera und Mikrofon schon freigegeben? */
@@ -570,13 +596,19 @@ parentBody.addEventListener('click', async (e) => {
   if (act === 'adopt') return adoptSuggestion(b);
   if (act === 'fam-invite') {
     b.disabled = true;
-    try { await Sync.invite(); } catch (err) { toast(err?.response?.message || 'Keine Verbindung zum Server'); }
-    return renderFamily();
+    let inv = null;
+    try { inv = await Sync.invite(); } catch (err) { toast(err?.response?.message || 'Keine Verbindung zum Server'); }
+    await renderFamily();
+    if (inv && b.dataset.share) await shareInvite(inv.code); // klappt es nicht, stehen die Knöpfe schon da
+    return;
   }
   if (act === 'fam-share') {
-    if (!familyInvite) familyInvite = { code: $('.invite-code')?.textContent || '' };
-    try { await navigator.share({ title: 'Kinderkino', text: `Einladung zu Kinderkino: Öffne ${location.origin}, gehe in den Elternbereich → Konto → „Ich habe einen Einladungscode“ und gib ${familyInvite.code} ein.` }); } catch { /* abgebrochen */ }
+    if (familyInvite && !(await shareInvite(familyInvite.code))) toast('Teilen klappt hier nicht – bitte den Link kopieren.');
     return;
+  }
+  if (act === 'fam-copy') {
+    if (!familyInvite) return;
+    return toast((await copyText(inviteText(familyInvite.code))) ? 'Einladung kopiert ✔ – jetzt in eine Nachricht einfügen' : 'Kopieren klappt hier nicht – bitte den Code abschreiben.', 4000);
   }
   if (act === 'rec') return Recorder.open(b.dataset.cat);
   if (act === 'clip-play') { const c = Clips.list.find((x) => x.id === b.closest('[data-clip]').dataset.clip); if (c) Clips.show(c, () => {}); return; }
@@ -758,6 +790,7 @@ $('#btn-parent-done').addEventListener('click', () => {
  * Konto-Bildschirm (Anmelden / Registrieren / Server)
  * ================================================================ */
 let accountMode = 'login';
+let inviteFromLink = ''; // Code aus einem geöffneten Einladungslink
 function renderAccount() {
   $('#account-back').dataset.go = prevScreen && prevScreen !== 'account' ? prevScreen : (settings.pinHash ? 'home' : 'setup');
   const body = $('#account-body');
@@ -765,10 +798,10 @@ function renderAccount() {
   if (accountMode === 'join' && Sync.configured) {
     const li = Sync.loggedIn;
     body.innerHTML = `<div class="big-emoji">✉️</div><h1>Mit Einladungscode beitreten</h1>
-      <p class="hint">Den Code bekommst du vom anderen Elternteil (Elternbereich → Konto → „Einladungscode erstellen“).
+      <p class="hint">${inviteFromLink ? 'Dein Einladungscode ist schon eingetragen.' : 'Den Code bekommst du vom anderen Elternteil (Elternbereich → Gerät & Konto → „Zugang teilen“).'}
         ${li ? `Dein Konto <b>${esc(Sync.email)}</b> wird mit dieser Familie verbunden.` : 'Du bekommst ein eigenes Konto mit eigenem Passwort.'}</p>
       <form id="acc-form" class="acc-form" autocomplete="on">
-        <input class="field invite-input" id="acc-code" placeholder="Code, z. B. K7M2QX" maxlength="8" autocapitalize="characters" autocomplete="off" required>
+        <input class="field invite-input" id="acc-code" placeholder="Code, z. B. K7M2QX" maxlength="8" value="${esc(inviteFromLink)}" autocapitalize="characters" autocomplete="off" required>
         <input class="field" id="acc-name" placeholder="Dein Name, z. B. Mama" maxlength="40" autocomplete="given-name">
         ${li ? '' : `<input class="field" id="acc-email" type="email" placeholder="Deine E-Mail" autocomplete="email" required>
         <input class="field" id="acc-pass" type="password" placeholder="Neues Passwort (mind. 8 Zeichen)" minlength="8" autocomplete="new-password" required>`}
@@ -848,7 +881,7 @@ $('#account-body').addEventListener('submit', async (e) => {
     const wasIn = Sync.loggedIn;
     try {
       await Sync.join($('#acc-code').value, { name: $('#acc-name').value.trim(), email: $('#acc-email')?.value.trim(), password: $('#acc-pass')?.value });
-      accountMode = 'login'; msg.textContent = '';
+      accountMode = 'login'; inviteFromLink = ''; msg.textContent = '';
       toast('Willkommen in der Familie ✔');
       return wasIn ? show('parent') : renderAccount();
     } catch (err) {
@@ -889,6 +922,19 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+/** Einladungslink (#einladung=CODE) geöffnet: Beitreten-Formular mit ausgefülltem Code zeigen. */
+async function openInviteLink() {
+  const m = /^#einladung=([A-Za-z0-9]{4,8})$/.exec(location.hash); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!Sync.configured) return toast('Keine Verbindung zum Server – bitte den Link später noch einmal öffnen.', 5000);
+  if (Sync.isMember) return toast('Dieses Gerät gehört schon zu einer Familie.', 5000);
+  if (Sync.loggedIn && device.role !== 'parent') return toast('Bitte den Einladungslink auf dem Handy des anderen Elternteils öffnen.', 6000);
+  // Auf einem schon eingerichteten Gerät kommt niemand ohne PIN an das Konto
+  if (settings.pinHash && !Sync.loggedIn && !(await askPin('Einladung annehmen', 'Bitte Eltern-PIN dieses Geräts eingeben.'))) return;
+  inviteFromLink = m[1].toUpperCase(); accountMode = 'join'; show('account');
+}
+window.addEventListener('hashchange', openInviteLink);
+
 (async function boot() {
   // Sofort lokal starten, Server im Hintergrund verbinden
   if (!settings.pinHash) show('setup'); else goHome();
@@ -897,6 +943,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   else if (Sync.loggedIn && device.role === 'parent' && screen === 'home') show('parent');
   else rerender();
   refreshAll();
+  openInviteLink();
 })();
 
 window.addEventListener('online', () => refreshAll());

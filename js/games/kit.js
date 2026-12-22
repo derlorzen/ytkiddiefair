@@ -98,6 +98,16 @@ const Sfx = {
   loading: null,
   NAMES: ['click', 'good', 'bad', 'bump', 'coin', 'jump', 'line', 'win', 'step', 'stomp', 'hurt', 'up', 'over', 'fanfare', 'gem', 'drop', 'rotate'],
   VOL: { click: 0.5, step: 0.35, bump: 0.6, rotate: 0.5, drop: 0.7, win: 0.8, fanfare: 0.8, over: 0.7 },
+  /** Eigene, weichere Geräusche einzelner Spiele (assets/sfx/<Name>/) mit ihren Lautstärken; der Rest kommt aus assets/sfx. */
+  SETS: { bruno: { jump: 0.16, coin: 0.14, bump: 0.3, stomp: 0.35, hurt: 0.22, up: 0.16, good: 0.18, fanfare: 0.24, win: 0.22, over: 0.2 } },
+  set: '',
+  setLoading: {},
+  /** Geräusche-Satz für das laufende Spiel wählen ('' = normale Geräusche). */
+  use(set) { this.set = this.SETS[set] ? set : ''; if (this.set && this.on) this.preloadSet(this.set); },
+  preloadSet(set) {
+    if (this.setLoading[set] || !this.audio()) return;
+    this.setLoading[set] = this.load(Object.keys(this.SETS[set]).map((n) => set + '/' + n));
+  },
   audio() {
     try {
       this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -108,7 +118,10 @@ const Sfx = {
   /** Alle Geräusche einmal laden (beim ersten Ton). */
   preload() {
     if (this.loading || !this.audio()) return;
-    this.loading = Promise.all(this.NAMES.map(async (n) => {
+    this.loading = this.load(this.NAMES);
+  },
+  load(names) {
+    return Promise.all(names.map(async (n) => {
       try {
         const r = await fetch('assets/sfx/' + n + '.mp3'); if (!r.ok) return;
         const data = await r.arrayBuffer();
@@ -129,15 +142,18 @@ const Sfx = {
   play(name, { rate = 1, vol = 1 } = {}) {
     if (!this.on) return;
     this.preload();
-    const b = this.buf[name];
+    const own = this.set && this.SETS[this.set][name];
+    if (own) this.preloadSet(this.set);
+    const b = this.buf[own ? this.set + '/' + name : name];
     if (b && this.ctx) {
       try {
         const s = this.ctx.createBufferSource(); const g = this.ctx.createGain();
-        s.buffer = b; s.playbackRate.value = rate; g.gain.value = (this.VOL[name] || 0.7) * vol;
+        s.buffer = b; s.playbackRate.value = rate; g.gain.value = (own || this.VOL[name] || 0.7) * vol;
         s.connect(g); g.connect(this.ctx.destination); s.start();
         return;
       } catch { /* weiter mit Ersatzton */ }
     }
+    if (own) return; // noch nicht geladen: lieber still als ein schriller Ersatzton
     const n = {
       click: () => this.tone(660, 0.05, 'triangle'),
       good: () => { this.tone(660, 0.1); this.tone(880, 0.14, 'sine', 0.09); },
@@ -586,6 +602,7 @@ const GameKit = {
     catch (e) { console.error(e); toast('Ups, dieses Level klemmt.'); this.inst = null; }
     this.logStart();
     if (Sfx.on) Sfx.preload();
+    Sfx.use(g.sounds);
     if (g.music) Music.play(g.music);
     if (window.Live) Live.reportSoon();
   },
@@ -593,7 +610,7 @@ const GameKit = {
   stopGame() {
     if (this.inst && this.inst.destroy) { try { this.inst.destroy(); } catch (e) { console.warn(e); } }
     this.inst = null;
-    Speech.stop(); Music.stop(); Fx.clear();
+    Speech.stop(); Music.stop(); Fx.clear(); Sfx.use('');
     this.logEnd();
   },
 

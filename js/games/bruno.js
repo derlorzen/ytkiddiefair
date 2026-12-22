@@ -197,6 +197,14 @@
     const movers = LV.movers.map((m) => ({ ...m }));
     const P = { x: 2, y: 0, w: 0.78, h: 0.9, vx: 0, vy: 0, ground: false, face: 1, coy: 0, buf: 0, on: null, dist: 0 };
     const input = { left: false, right: false, jump: false, jumpEdge: false };
+    // Knochen klingen nacheinander wie eine kleine Melodie (G-Dur-Pentatonik) statt immer gleich
+    const TUNE = [1, 1.122, 1.26, 1.498, 1.682, 1.498, 1.26, 1.122];
+    let tuneI = 0, tuneAt = 0;
+    const boneSound = () => {
+      const now = performance.now();
+      tuneI = now - tuneAt < 1500 ? (tuneI + 1) % TUNE.length : 0; tuneAt = now;
+      sfx('coin', { rate: TUNE[tuneI] });
+    };
     let cam = 0, camY = H - VIEW_ROWS, viewH = VIEW_ROWS, T = 32, viewW = 20, dead = false, raf = 0, last = 0, acc = 0;
     let R = null;                     // Zeichen-Teil (sobald PixiJS geladen ist)
     const fx = new Proxy({}, { get: (_, k) => (R && R.fx[k]) || (() => {}) });   // Effekte, bis dahin wirkungslos
@@ -264,7 +272,7 @@
       ents.forEach((e) => { if (e.alive && Math.abs(e.x + e.w / 2 - (tx + 0.5)) < 0.9 && Math.abs(e.y + e.h - ty) < 0.2) kill(e); });
     }
     function addMeat(x, y) {
-      got++; sinceLife++; sfx('coin');
+      got++; sinceLife++; boneSound();
       fx.sparkle(x, y);
       if (sinceLife >= PER_LIFE) { sinceLife = 0; lives++; sfx('up'); fx.text('1UP', P.x + 0.4, P.y - 0.4); api.say('Extraleben!'); }
       hud();
@@ -642,7 +650,7 @@
   }
 
   GameKit.register({
-    id: 'bruno', title: 'Bruno der Forscher', emoji: '🧭', color: '#2ec4b6', learning: false, music: 'bruno',
+    id: 'bruno', title: 'Bruno der Forscher', emoji: '🧭', color: '#2ec4b6', learning: false, music: 'bruno', sounds: 'bruno',
     short: 'Durchs Dino-Land springen – mit 3 Leben wie früher',
     about: 'Bruno erforscht das Dino-Land. Lauf und spring durch vier Welten, du hast drei Leben. Sammle Dino-Knochen für Extraleben!',
     worlds: THEMES.map((t, k) => ({ name: t.name, emoji: t.emoji, levels: LEVELS_PER_WORLD,
