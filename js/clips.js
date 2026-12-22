@@ -175,13 +175,19 @@ const Recorder = {
     this.stopStream();
     const m = $('#rec-modal'); if (!m) return;
     const video = this.kind === 'video';
+    // In der Android-App darf Android nur kurz nach einer Eltern-Aktion nach Kamera/Mikrofon fragen
+    if (window.Native && Native.available) { try { await Native.call('mediaPermission'); } catch { /* alte App */ } }
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
         video: video ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } } : false,
       });
     } catch (err) {
-      toast('Kamera/Mikrofon nicht erlaubt: ' + err.message, 4000); return this.close();
+      const inApp = window.Native && Native.available;
+      toast(inApp
+        ? 'Kamera/Mikrofon nicht erlaubt. Bitte in den Android-Einstellungen → Apps → Kinderkino → Berechtigungen Kamera und Mikrofon erlauben.'
+        : 'Kamera/Mikrofon nicht erlaubt. Bitte im Browser (Schloss-Symbol neben der Adresse) Kamera und Mikrofon erlauben.', 6000);
+      return this.close();
     }
     const live = m.querySelector('.rec-live');
     live.hidden = !video; m.querySelector('.rec-audio').hidden = video; m.querySelector('.rec-play').hidden = true;
