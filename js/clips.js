@@ -14,8 +14,12 @@ const CLIP_CATS = [
     ideas: ['Super, die Aufgabe ist geschafft! Danke!', 'Toll geholfen!'] },
   { cat: 'hello', icon: '👋', name: 'Begrüßung', when: 'beim ersten Spielen am Tag',
     ideas: ['Hallo! Schön, dass du da bist. Viel Spaß!'] },
+  { cat: 'warn', icon: '⏳', name: 'Gleich ist Schluss', when: 'Vorwarnung kurz vor Ende der Zeit (Sanftes Ende)',
+    ideas: ['Noch fünf Minuten, dann ist Schluss für heute.', 'Gleich ist die Zeit um – such dir schon mal das letzte Video aus.'] },
+  { cat: 'lastone', icon: '🌙', name: 'Letztes Mal', when: 'Zeit um – das laufende Video oder die Runde darf noch zu Ende',
+    ideas: ['Das ist das letzte Video für heute.', 'Die Runde noch, dann machen wir Schluss.'] },
   { cat: 'timeup', icon: '⏰', name: 'Zeit ist um', when: 'wenn die Zeit für heute aufgebraucht ist',
-    ideas: ['Die Zeit ist um. Toll gemacht heute!'] },
+    ideas: ['Die Zeit ist um. Toll gemacht heute!', 'Schluss für heute – komm, wir machen noch die Ruhe-Ecke.'] },
   { cat: 'night', icon: '🌙', name: 'Gute Nacht', when: 'wenn die Schlafenszeit beginnt',
     ideas: ['Gute Nacht, schlaf schön!'] },
 ];

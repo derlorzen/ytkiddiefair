@@ -110,6 +110,18 @@ function renderParent() {
   </section>
 
   <section class="panel">
+    <h2>🌙 Sanftes Ende</h2>
+    <p class="hint">Statt abrupt abzuschalten: eine Vorwarnung, das laufende Video oder die laufende Spielrunde darf noch zu Ende gehen, danach ein freundlicher Abschluss mit Vorschlag zur Ruhe-Ecke.
+      Die Ansagen könnt ihr selbst aufnehmen (Reiter 🎮 Spiele → „Eure Videos“: „Gleich ist Schluss“ und „Letztes Mal“) – sonst spricht die Vorlesestimme.</p>
+    <div class="row"><label class="switch"><input type="checkbox" data-set="softEnd" ${s.softEnd !== false ? 'checked' : ''}> Sanftes Ende verwenden</label></div>
+    ${s.softEnd !== false ? `<div class="row"><label>Vorwarnung</label>
+      <select class="field" style="width:auto" data-set="warnMin"><option value="0" ${String(s.warnMin ?? 5) === '0' ? 'selected' : ''}>keine</option><option value="2" ${String(s.warnMin ?? 5) === '2' ? 'selected' : ''}>2 Minuten vorher</option><option value="5" ${String(s.warnMin ?? 5) === '5' ? 'selected' : ''}>5 Minuten vorher</option><option value="10" ${String(s.warnMin ?? 5) === '10' ? 'selected' : ''}>10 Minuten vorher</option></select></div>
+    <div class="row"><label>Laufendes Video zu Ende schauen, wenn es noch höchstens</label>
+      <select class="field" style="width:auto" data-set="graceVideoMin"><option value="0" ${String(s.graceVideoMin ?? 10) === '0' ? 'selected' : ''}>nie</option><option value="5" ${String(s.graceVideoMin ?? 10) === '5' ? 'selected' : ''}>5 Minuten</option><option value="10" ${String(s.graceVideoMin ?? 10) === '10' ? 'selected' : ''}>10 Minuten</option><option value="15" ${String(s.graceVideoMin ?? 10) === '15' ? 'selected' : ''}>15 Minuten</option><option value="20" ${String(s.graceVideoMin ?? 10) === '20' ? 'selected' : ''}>20 Minuten</option></select></div>
+    <p class="hint">Bei Spielen darf die laufende Runde bzw. das Level noch höchstens 3 Minuten weitergehen. Die Überzeit zählt zur genutzten Zeit.</p>` : ''}
+  </section>
+
+  <section class="panel">
     <h2>⭐ Aufgaben für mehr Zeit</h2>
     <p class="hint">Ist die Zeit um, sieht dein Kind diese Aufgaben. Erledigt es eine, bestätigst du mit der PIN${Sync.loggedIn ? ' oder per Anfrage auf deinem Handy' : ''} – dann gibt es die Minuten und einen Stern.</p>
     <div class="task-list">${taskRows || '<p class="hint">Noch keine Aufgaben.</p>'}</div>
@@ -481,7 +493,7 @@ parentBody.addEventListener('change', (e) => {
     saveSettings();
     if (k === 'hideShorts') { cache = {}; saveCache(); refreshAll(true).then(() => screen === 'parent' && renderParent()); }
     if (k === 'apiKey' && settings.apiKey) refreshAll(true).then(() => screen === 'parent' && renderParent());
-    if (['minutesWeekday', 'minutesWeekend', 'gameMinutesWeekday', 'gameMinutesWeekend', 'bonusFor', 'maxBonusPerDay', 'starsPerSticker', 'useWindow', 'gamesEnabled'].includes(k)) renderParent();
+    if (['minutesWeekday', 'minutesWeekend', 'gameMinutesWeekday', 'gameMinutesWeekend', 'bonusFor', 'maxBonusPerDay', 'starsPerSticker', 'useWindow', 'gamesEnabled', 'softEnd'].includes(k)) renderParent();
     updateTimers();
     return;
   }

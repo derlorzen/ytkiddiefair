@@ -96,7 +96,7 @@ function onPlayerState(e) {
   nativeKeepAwake(playerState === YTS.PLAYING || playerState === YTS.BUFFERING);
   if (window.Live) Live.reportSoon();
   if (playerState === YTS.PLAYING) {
-    if (remainingSec() <= 0) { player.pauseVideo(); return show('tasks'); }
+    if (remainingSec() <= 0 && !SoftEnd.allow('video')) { player.pauseVideo(); return show('tasks'); }
     if (window.Live) Live.onPlaying();
     $('#shield').classList.remove('passthrough');
     clearTimeout(coverTimer); $('#player-cover').hidden = true;
@@ -108,6 +108,7 @@ function onPlayerState(e) {
     $('#btn-playpause').textContent = '▶️';
   } else if (playerState === YTS.ENDED) {
     $('#btn-playpause').textContent = '▶️';
+    if (SoftEnd.active('video') || (remainingSec() <= 0 && SoftEnd.on)) return SoftEnd.finish('video');
     if (settings.autoplayNext) {
       const next = nextVideos(1)[0];
       if (next && remainingSec() > 0) return playVideo(next.id, next.src);
@@ -136,10 +137,11 @@ function togglePlay() {
   if (!player || !player.getPlayerState) return;
   const st = player.getPlayerState();
   if (st === YT.PlayerState.PLAYING) player.pauseVideo();
-  else if (remainingSec() > 0) player.playVideo();
+  else if (remainingSec() > 0 || SoftEnd.active('video')) player.playVideo();
   else show('tasks');
 }
 function stopPlayer() {
+  SoftEnd.cancel('video');
   nativeKeepAwake(!!(window.Call && Call.pc));
   if (window.Live) { Live.current = null; Live.pushWatch(); }
   try { player && player.stopVideo(); } catch { /* egal */ }
@@ -186,9 +188,10 @@ setInterval(() => {
     if (window.Live) Live.tickPlaying();
     if (day.usedSec % 5 === 0) saveDay();
     const rem = remainingSec();
-    if (rem === 120) toast('Noch 2 Minuten ⏳');
-    if (rem === 30) toast('Gleich ist Schluss 👋');
-    if (rem <= 0) {
+    SoftEnd.tick('video', rem);
+    if (rem <= 0 && SoftEnd.allow('video')) { updateTimers(); }
+    else if (rem <= 0 && SoftEnd.active('video')) { SoftEnd.finish('video'); return; }
+    else if (rem <= 0) {
       try { player.pauseVideo(); } catch { /* egal */ }
       saveDay(); if (window.Sync) Sync.pushUsageSoon();
       show('tasks'); return;

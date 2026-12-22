@@ -188,6 +188,7 @@
         const overLine = 'Die Kiste ist voll! ' + (stars ? `Du hast ${stars < NUM.length ? NUM[stars] : stars} ${stars === 1 ? 'Stern' : 'Sterne'} gesammelt.` + (rec ? ' Das ist ein neuer Rekord!' : ' Super!') : 'Macht nichts, probier es gleich nochmal.');
         if (window.Clips) Clips.play(rec ? 'record' : stars ? 'praise' : 'tryagain', { gap: 0, fallback: rec ? 'praise' : undefined, then: () => api.say(overLine) }); else api.say(overLine);
         setTimeout(() => over.querySelector('button').focus(), 30);
+        if (api.roundOver) api.roundOver();
       }, 700);
     }
 

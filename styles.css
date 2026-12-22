@@ -457,3 +457,22 @@ details.more[open] summary { margin-bottom: 6px; }
 .rec-after { display: flex; gap: 10px; }
 .rec-hint { text-align: center; margin: 0; }
 .btn.primary.small { background: var(--primary); color: #fff; }
+
+/* ---------- Sanftes Ende ---------- */
+.soft-badge { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 80;
+  background: #2d2a4a; color: #fff; font-weight: 800; font-size: 18px; border-radius: 99px; padding: 6px 18px; box-shadow: 0 6px 18px rgba(0,0,0,.3);
+  animation: soft-pulse 2.4s ease-in-out infinite; pointer-events: none; }
+@keyframes soft-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 210, 80, .35), 0 6px 18px rgba(0,0,0,.3); } }
+.bye { position: fixed; inset: 0; z-index: 85; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(ellipse at 50% 20%, #4b4680, #1f1d3a 70%); animation: bye-in .5s ease; }
+@keyframes bye-in { from { opacity: 0; } }
+.bye-card { text-align: center; color: #fff; max-width: 560px; }
+.bye-moon { font-size: clamp(80px, 20vmin, 140px); animation: bye-float 4s ease-in-out infinite; }
+@keyframes bye-float { 50% { transform: translateY(-10px) rotate(-6deg); } }
+.bye-card h1 { font-size: clamp(26px, 5vw, 40px); margin: 8px 0 4px; }
+.bye-card p { font-size: 20px; opacity: .9; margin: 0 0 22px; }
+.bye-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.bye-btns .btn { min-width: 200px; font-size: 22px; }
+.bye-calm { animation: soft-pulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bye-moon, .bye-calm, .soft-badge { animation: none; } }
+.bye-ok { color: var(--text) !important; }

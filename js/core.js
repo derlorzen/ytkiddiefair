@@ -96,6 +96,10 @@ const DEFAULTS = {
   learnGamesFree: false, // Lernspiele zählen nicht zur Bildschirmzeit
   gameSpeech: true,     // Sprachausgabe in Spielen
   gameMusic: true,      // leise Hintergrundmusik in Bruno, Klotzkiste und Ruhe-Ecke
+  softEnd: true,        // sanftes Ende: Vorwarnung, laufendes Video/Runde darf zu Ende gehen
+  warnMin: 5,           // Vorwarnung so viele Minuten vor Schluss (0 = aus)
+  graceVideoMin: 10,    // laufendes Video nur zu Ende, wenn höchstens so lang
+  parentClips: true,    // Eltern-Clips im Spiel zeigen
 };
 
 let settings = Object.assign({}, DEFAULTS, store.get('kk.settings', {}));

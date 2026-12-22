@@ -578,6 +578,7 @@ const GameKit = {
       best: (n) => this.setBest(g.id, i, n),
       bestOf: () => this.best(g.id, i),
       bankTotal: () => this.bankTotal(g.id),
+      roundOver: () => { if (SoftEnd.active('game')) setTimeout(() => { if (SoftEnd.active('game')) SoftEnd.finish('game'); }, 6500); },
     };
     api.track = (k, v) => this.track(k, v);
     const rec = this.statRec(g.id); rec.plays++; this.saveStatsSoon();
@@ -611,7 +612,10 @@ const GameKit = {
     $('#win-text').textContent = pause
       ? 'Du warst richtig fleißig! Wie wäre es jetzt mit einer Pause? Trink etwas, beweg dich ein bisschen. 🧃'
       : stars < 3 ? (before >= stars ? '' : 'Schaffst du es auch mit drei Sternen?') : '';
-    $('#win-next').hidden = last;
+    const lastRound = SoftEnd.active('game') || (gameRemainingSec() <= 0 && !this.isFree(g));
+    $('#win-next').hidden = last || lastRound;
+    $('#win-again').hidden = lastRound;
+    if (lastRound) { $('#win-text').textContent = 'Das war die letzte Runde für heute. 🌙'; setTimeout(() => { if (!$('#game-win').hidden) SoftEnd.finish('game'); }, 7000); }
     $('#win-pause').classList.toggle('primary', pause);
     $('#win-next').classList.toggle('primary', !pause);
     $('#game-win').hidden = false;
@@ -661,8 +665,9 @@ setInterval(() => {
   if (day.gameSec % 5 === 0) saveDay();
   if (day.gameSec % 30 === 0 && window.Sync) Sync.pushUsageSoon();
   const rem = gameRemainingSec();
-  if (rem === 120) { toast('Noch 2 Minuten ⏳'); say('Noch zwei Minuten.'); }
-  if (rem <= 0) { saveDay(); if (window.Sync) Sync.pushUsageSoon(); GameKit.timeUp(); return; }
+  SoftEnd.tick('game', rem);
+  if (rem <= 0 && SoftEnd.allow('game')) { updateTimers(); return; }
+  if (rem <= 0) { saveDay(); if (window.Sync) Sync.pushUsageSoon(); if (SoftEnd.active('game')) SoftEnd.finish('game'); else GameKit.timeUp(); return; }
   updateTimers();
 }, 1000);
 
@@ -689,7 +694,7 @@ $('#game-stage').addEventListener('click', (e) => {
 $('#win-again').addEventListener('click', () => GameKit.startLevel(GameKit.level));
 $('#win-next').addEventListener('click', () => GameKit.startLevel(GameKit.level + 1));
 $('#win-list').addEventListener('click', () => GameKit.back());
-$('#win-pause').addEventListener('click', () => { GameKit.stopGame(); GameKit.mode = 'hub'; $('#game-win').hidden = true; if (window.Calm) Calm.open(goHome); else goHome(); });
+$('#win-pause').addEventListener('click', () => { if (SoftEnd.active('game')) return SoftEnd.finish('game'); GameKit.stopGame(); GameKit.mode = 'hub'; $('#game-win').hidden = true; if (window.Calm) Calm.open(goHome); else goHome(); });
 $('#game-stage').addEventListener('click', (e) => { const h = e.target.closest('[data-wsay]'); if (h) { sfx('click'); say(h.dataset.wsay); } });
 $('#game-hint').addEventListener('click', () => { const t = $('#game-hint').textContent; if (t) say(t.replace(/[⭐·💎]/g, ' ')); });
 $('#btn-calm').addEventListener('click', () => { sfx('click'); if (window.Calm) Calm.open(); });
