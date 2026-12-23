@@ -70,6 +70,7 @@ const Live = {
     const gm = window.GameKit && GameKit.status();
     if (gm) st.game = gm;
     st.call = Call.role === 'kid' && !!Call.pc;
+    if (window.Volume) st.vol = Volume.status();
     st.caps = { app: !!(window.Native && Native.available), tv: document.documentElement.classList.contains('tv') };
     return st;
   },
@@ -208,10 +209,17 @@ const Live = {
   renderPanel() {
     if (typeof renderToday === 'function') renderToday();
     const el = $('#live-panel'); if (!el) return;
+    // Nicht neu zeichnen, während jemand gerade einen Lautstärke-Regler zieht
+    if (document.activeElement && document.activeElement.matches && document.activeElement.matches('#live-panel input[type=range]')) return;
+    const maxVol = Volume.max();
+    const maxHtml = `<div class="vol-max">
+      <label for="vol-max"><b>🔈 Höchstgrenze Lautstärke</b><small>gilt für alle Kindergeräte – lauter geht nicht, auch nicht mit den Tasten (Android-App)</small></label>
+      <div class="vol-row"><input type="range" id="vol-max" min="10" max="100" step="5" value="${maxVol}" data-volmax aria-label="Höchstgrenze Lautstärke"><output>${maxVol} %</output></div>
+    </div>`;
 
     if (!this.pb) {
       el.innerHTML = `<h2>👀 Geräte gerade</h2>
-        <p class="hint">Mit einem Elternkonto siehst du hier live, was auf den Kindergeräten läuft, und kannst die Kamera einschalten oder mit deinem Kind sprechen.</p>`;
+        <p class="hint">Mit einem Elternkonto siehst du hier live, was auf den Kindergeräten läuft, kannst die Lautstärke ändern, die Kamera einschalten oder mit deinem Kind sprechen.</p>${maxHtml}`;
       return;
     }
     const now = Date.now();
@@ -239,6 +247,18 @@ const Live = {
         what = { games: '🎮 Spiele-Übersicht', home: '🏠 Startseite – sucht ein Video aus', tasks: '⭐ Aufgaben', album: '📒 Sticker-Album', bedtime: '😴 Schlafenszeit-Bildschirm', parent: '🔓 Elternbereich ist offen', setup: 'Einrichtung', account: 'Kontoeinstellungen' }[st.screen] || '–';
       }
       const inCall = Call.peer === d.device && Call.pc;
+      const vs = (settings.volume && settings.volume.dev && settings.volume.dev[d.device]) || {};
+      const vol = st.vol || {};
+      const lvl = Math.min(vs.v >= 0 ? vs.v : (vol.native && vol.sys != null ? vol.sys : 100), maxVol);
+      const muted = !!vs.m;
+      const volNote = !st.vol ? 'wird beim nächsten Start übernommen'
+        : vol.native ? `Geräte-Lautstärke${vol.sys != null ? ' · gerade ' + vol.sys + ' %' : ''}`
+        : st.caps && st.caps.app ? 'nur Kinderkino-Ton – für die Geräte-Lautstärke die App aktualisieren' : 'Ton innerhalb von Kinderkino';
+      const volHtml = `<div class="vol-row ${muted ? 'muted' : ''}">
+          <button class="icon-btn vol-mute" data-act="vol-mute" aria-pressed="${muted}" aria-label="${muted ? 'Ton an' : 'Stumm'}">${muted ? '🔇' : lvl < 40 ? '🔈' : lvl < 75 ? '🔉' : '🔊'}</button>
+          <input type="range" min="0" max="${maxVol}" step="5" value="${lvl}" data-vol aria-label="Lautstärke ${esc(d.name || 'Gerät')}" ${muted ? 'disabled' : ''}>
+          <output>${muted ? 'stumm' : lvl + ' %'}</output>
+        </div><small class="muted vol-note">${volNote}</small>`;
       return `<div class="live-dev ${online ? 'on' : ''}" data-dev="${esc(d.device)}">
         <div class="live-top">
           <span class="dot"></span><b>${esc(d.name || d.platform || 'Gerät')}</b>
@@ -246,6 +266,7 @@ const Live = {
           <small class="muted">heute ${fmtMin(usedBy[d.device] || 0)}</small>
         </div>
         <div class="live-what">${what}</div>
+        ${volHtml}
         <div class="row">
           ${inCall ? '<button class="btn primary" data-act="call-open">📹 Verbindung öffnen</button>'
             : `<button class="btn" data-act="call-watch" ${online ? '' : 'disabled'}>📹 Kamera ansehen</button>
@@ -256,7 +277,8 @@ const Live = {
     }).join('');
 
     el.innerHTML = `<h2>👀 Geräte gerade</h2>
-      ${rows || '<p class="hint">Noch kein Kindergerät gemeldet. Melde dich auf dem Tablet deines Kindes mit demselben Elternkonto an.</p>'}`;
+      ${rows || '<p class="hint">Noch kein Kindergerät gemeldet. Melde dich auf dem Tablet deines Kindes mit demselben Elternkonto an.</p>'}
+      ${maxHtml}`;
   },
 
   async renderHistory(force = false) {

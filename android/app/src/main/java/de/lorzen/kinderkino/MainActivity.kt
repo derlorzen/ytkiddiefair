@@ -62,6 +62,9 @@ class MainActivity : Activity() {
     private var speakerStarted = false
     fun speakerInUse() { speakerStarted = true }
 
+    /** Lautstärke aus dem Elternbereich und Höchstgrenze. */
+    val volume: VolumeGuard by lazy { VolumeGuard(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         kiosk = Kiosk(this)
@@ -82,6 +85,7 @@ class MainActivity : Activity() {
         root.addView(offline, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
 
+        volume.start()
         setupWebView()
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(serverUrl)
     }
@@ -293,6 +297,11 @@ class MainActivity : Activity() {
 
     /** Medientasten der Fernbedienung an den Player weitergeben. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Lauter-Taste: über der Höchstgrenze der Eltern passiert nichts
+        if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP && volume.maxPercent < 100) {
+            if (event.action == KeyEvent.ACTION_DOWN && volume.atLimit()) { volume.clamp(); return true }
+            if (event.action == KeyEvent.ACTION_UP) handler.postDelayed({ volume.clamp() }, 150)
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val cmd = when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> "playpause"
@@ -314,6 +323,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         retry?.let { handler.removeCallbacks(it) }
         if (speakerStarted) speaker.shutdown()
+        volume.stop()
         web.destroy()
         super.onDestroy()
     }

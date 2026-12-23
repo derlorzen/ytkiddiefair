@@ -489,3 +489,13 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; }
 .bk-file { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--card); border-radius: 12px; padding: 6px 6px 6px 12px; }
 .bk-file small { color: var(--muted); margin-left: 6px; }
 .bk-up { cursor: pointer; }
+
+/* ---------- Lautstärke ---------- */
+.vol-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.vol-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--primary); height: 28px; }
+.vol-row output { min-width: 52px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vol-row.muted output { color: var(--muted); }
+.vol-mute { font-size: 22px; flex: none; }
+.vol-note { display: block; margin-top: 2px; }
+.vol-max { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(0,0,0,.08); }
+.vol-max label small { display: block; color: var(--muted); font-weight: 400; }

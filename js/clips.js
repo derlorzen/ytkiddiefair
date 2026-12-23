@@ -107,6 +107,7 @@ const Clips = {
     document.body.appendChild(el);
     const media = el.querySelector('video, audio');
     media.src = url;
+    if (window.Volume) media.volume = Volume.gain();
     media.onended = finish; media.onerror = finish;
     el.addEventListener('click', finish);
     const guard = setTimeout(finish, 15_000);

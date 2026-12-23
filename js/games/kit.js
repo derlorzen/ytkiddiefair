@@ -59,7 +59,7 @@ const Speech = {
       if (seq !== this.seq) return;                // inzwischen etwas anderes gesagt oder gestoppt
       this.stopServer(); this.web('', rate);       // laufende Gerätestimme beenden
       const src = ctx.createBufferSource(); const g = ctx.createGain();
-      g.gain.value = 1.0; src.buffer = buf; src.connect(g).connect(ctx.destination);
+      g.gain.value = 1.0; src.buffer = buf; src.connect(g).connect(Sfx.out(ctx));
       if (typeof Music !== 'undefined') Music.duck(buf.duration * 1000 + 300);
       src.start(); this.src = src;
       src.onended = () => { if (this.src === src) this.src = null; };
@@ -76,6 +76,7 @@ const Speech = {
       speechSynthesis.cancel();
       if (!text) return;
       const u = new SpeechSynthesisUtterance(text);
+      if (window.Volume) u.volume = Volume.gain();
       u.lang = 'de-DE'; u.rate = rate; u.pitch = 1.05;
       if (this.voice || this.pickVoice()) u.voice = this.voice;
       speechSynthesis.speak(u);
@@ -110,11 +111,19 @@ const Sfx = {
   },
   audio() {
     try {
-      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        // Gemeinsamer Lautstärke-Regler für alle Töne (Eltern-Lautstärke, siehe js/volume.js)
+        this.master = this.ctx.createGain();
+        this.master.gain.value = window.Volume ? Volume.gain() : 1;
+        this.master.connect(this.ctx.destination);
+      }
       if (this.ctx.state === 'suspended') this.ctx.resume();
     } catch { this.ctx = null; }
     return this.ctx;
   },
+  /** Ausgang für alle Töne: über den Lautstärke-Regler. */
+  out(ctx) { return (ctx === this.ctx && this.master) || ctx.destination; },
   /** Alle Geräusche einmal laden (beim ersten Ton). */
   preload() {
     if (this.loading || !this.audio()) return;
@@ -136,7 +145,7 @@ const Sfx = {
       const o = ctx.createOscillator(); const g = ctx.createGain();
       o.type = type; o.frequency.setValueAtTime(freq, t);
       g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+      o.connect(g); g.connect(Sfx.out(ctx)); o.start(t); o.stop(t + dur + 0.02);
     } catch { /* kein Ton */ }
   },
   play(name, { rate = 1, vol = 1 } = {}) {
@@ -149,7 +158,7 @@ const Sfx = {
       try {
         const s = this.ctx.createBufferSource(); const g = this.ctx.createGain();
         s.buffer = b; s.playbackRate.value = rate; g.gain.value = (own || this.VOL[name] || 0.7) * vol;
-        s.connect(g); g.connect(this.ctx.destination); s.start();
+        s.connect(g); g.connect(Sfx.out(this.ctx)); s.start();
         return;
       } catch { /* weiter mit Ersatzton */ }
     }
@@ -284,7 +293,7 @@ const Music = {
     const ctx = Sfx.audio();
     try {
       // Lautstärke über WebAudio, damit sie auch auf dem iPad regelbar ist
-      if (ctx) { const src = ctx.createMediaElementSource(el); this.gain = ctx.createGain(); src.connect(this.gain); this.gain.connect(ctx.destination); }
+      if (ctx) { const src = ctx.createMediaElementSource(el); this.gain = ctx.createGain(); src.connect(this.gain); this.gain.connect(Sfx.out(ctx)); }
     } catch { this.gain = null; }
     this.apply(true);
     el.play().catch(() => { /* erst nach dem nächsten Tippen */ document.addEventListener('pointerdown', () => { if (this.el === el) el.play().catch(() => {}); }, { once: true }); });
@@ -294,7 +303,7 @@ const Music = {
     if (!this.el) return;
     const v = (performance.now() < this.duckUntil ? 0.35 : 1) * this.level;
     if (this.gain && Sfx.ctx) this.gain.gain.setTargetAtTime(v, Sfx.ctx.currentTime, now ? 0.01 : 0.25);
-    else this.el.volume = v;
+    else this.el.volume = v * (window.Volume ? Volume.gain() : 1);
   },
   /** Während gesprochen wird, Musik leiser stellen (Dauer grob nach Textlänge). */
   duck(ms) { this.duckUntil = Math.max(this.duckUntil, performance.now() + ms); this.apply(); },

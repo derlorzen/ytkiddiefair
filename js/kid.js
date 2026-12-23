@@ -98,6 +98,7 @@ function onPlayerState(e) {
   if (playerState === YTS.PLAYING) {
     if (remainingSec() <= 0 && !SoftEnd.allow('video')) { player.pauseVideo(); return show('tasks'); }
     if (window.Live) Live.onPlaying();
+    if (window.Volume) Volume.applyPlayer();
     $('#shield').classList.remove('passthrough');
     clearTimeout(coverTimer); $('#player-cover').hidden = true;
     $('#paused-overlay').hidden = true;

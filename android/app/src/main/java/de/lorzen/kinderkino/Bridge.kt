@@ -69,6 +69,14 @@ class Bridge(private val activity: MainActivity) {
             "removeDeviceOwner" -> { k.removeDeviceOwner(); status() }
             "reload" -> { activity.reload(); true }
             "mediaStatus" -> mediaStatus()
+            "getVolume" -> { activity.volume.clamp(); activity.volume.status() }
+            "setVolume" -> {
+                val v = activity.volume
+                if (args.has("max")) v.maxPercent = args.optInt("max", 100)
+                val lvl = args.optInt("level", -1)
+                if (lvl >= 0) v.setPercent(lvl)
+                v.status()
+            }
             "mediaPermission" -> { activity.allowMediaPromptUntil = System.currentTimeMillis() + 60_000; mediaStatus() }
             "speak" -> {
                 activity.speakerInUse(); val sp = activity.speaker

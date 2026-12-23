@@ -515,6 +515,8 @@ const parentBody = $('#parent-body');
 
 parentBody.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.matches('[data-vol]')) { Volume.set(el.closest('[data-dev]').dataset.dev, { v: Number(el.value), m: false }); el.blur(); return Live.renderPanel(); }
+  if (el.matches('[data-volmax]')) { Volume.setMax(Number(el.value)); el.blur(); return Live.renderPanel(); }
   if (el.dataset.bk === 'file') { const f = el.files[0]; el.value = ''; return Backup.uploadFile(f); }
   if (el.dataset.bk === 'auto') { Backup.api('/api/kk/gdrive/auto', { method: 'POST', body: { auto: el.checked } }).then(() => Backup.render()).catch(() => toast('Keine Verbindung')); return; }
   if (el.dataset.set) {
@@ -632,6 +634,11 @@ parentBody.addEventListener('click', async (e) => {
   }
   if (act === 'call-watch' || act === 'call-talk') return Call.start(b.closest('[data-dev]').dataset.dev, act === 'call-talk');
   if (act === 'call-open') { $('#call-modal').hidden = false; return; }
+  if (act === 'vol-mute') {
+    const id = b.closest('[data-dev]').dataset.dev;
+    const cur = (settings.volume && settings.volume.dev && settings.volume.dev[id]) || {};
+    Volume.set(id, { m: !cur.m }); return Live.renderPanel();
+  }
   if (act === 'rename-dev') {
     const id = b.closest('[data-dev]').dataset.dev;
     const name = prompt('Name für dieses Gerät (z. B. „iPad Kinderzimmer“):', Live.nameOf(id));
@@ -947,3 +954,9 @@ window.addEventListener('hashchange', openInviteLink);
 })();
 
 window.addEventListener('online', () => refreshAll());
+
+// Lautstärke-Regler: Wert beim Ziehen anzeigen
+parentBody.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.matches('[data-vol], [data-volmax]')) { const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value + ' %'; }
+});

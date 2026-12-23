@@ -4,3 +4,4 @@
 routerAdd("GET", "/kinderkino.apk", (e) => e.string(404, "Diese Adresse gibt es nicht mehr. Die aktuelle App findest du im Elternbereich von Kinderkino."));
 routerAdd("GET", "/kinderkino-1.0.apk", (e) => e.string(404, "Diese Adresse gibt es nicht mehr. Die aktuelle App findest du im Elternbereich von Kinderkino."));
 routerAdd("GET", "/kinderkino-1.1.apk", (e) => e.string(404, "Diese Adresse gibt es nicht mehr. Die aktuelle App findest du im Elternbereich von Kinderkino."));
+routerAdd("GET", "/kinderkino-1.2.apk", (e) => e.string(404, "Diese Adresse gibt es nicht mehr. Die aktuelle App findest du im Elternbereich von Kinderkino."));
