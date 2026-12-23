@@ -211,11 +211,14 @@ function renderParent() {
     <div class="row"><button class="btn" data-act="change-pin">PIN ändern</button></div>
   </section>
 
-  ${Sync.loggedIn && device.role === 'kid' ? `<section class="panel" id="media-panel">
-    <h2>📷 Kamera &amp; Mikrofon für Eltern</h2>
-    <p class="hint">Damit du von deinem Handy aus sehen kannst, was hier passiert, und mit deinem Kind sprechen kannst.
-      Einmal hier erlauben – dann muss dein Kind später nichts bestätigen. Solange die Kamera an ist, sieht dein Kind oben einen Hinweis.</p>
-    <div class="row"><button class="btn" data-act="media-allow">📷 Kamera &amp; Mikrofon erlauben</button><span class="hint" id="media-state"></span></div>
+  ${navigator.mediaDevices ? `<section class="panel" id="media-panel">
+    <h2>🔐 Kamera &amp; Mikrofon auf diesem Gerät</h2>
+    <p class="hint">${device.role === 'kid'
+      ? 'Damit du von deinem Handy aus sehen kannst, was hier passiert, und mit deinem Kind sprechen kannst. Einmal hier erlauben – dann muss dein Kind später nichts bestätigen. Solange die Kamera an ist, sieht dein Kind oben einen Hinweis.'
+      : 'Für die Aufnahme-Ecke (eure Videos) und zum Sprechen mit deinem Kind. Einmal erlauben genügt.'}</p>
+    <div class="media-state" id="media-state"></div>
+    <div class="row"><button class="btn primary" data-act="media-allow">✅ Kamera &amp; Mikrofon erlauben</button></div>
+    <div id="media-help"></div>
   </section>` : ''}
 
   ${Native.available ? '<section class="panel" id="native-panel"><h2>📱 Kinderkino-App auf diesem Gerät</h2><p class="hint">Lade …</p></section>' : ''}
@@ -336,13 +339,30 @@ async function renderFamily() {
 }
 
 /** Kindergerät: Sind Kamera und Mikrofon schon freigegeben? */
+let mediaBlocked = false;   // Anfrage abgelehnt und Gerät fragt nicht mehr nach → Einstellungen nötig
 async function renderMediaState() {
   const el = $('#media-state'); if (!el) return;
   const q = async (name) => { try { return (await navigator.permissions.query({ name })).state; } catch { return '?'; } };
-  let cam = await q('camera'), mic = await q('microphone');
-  if (Native.available) { try { const st = await Native.call('mediaStatus'); cam = st.camera ? 'granted' : 'prompt'; mic = st.mic ? 'granted' : 'prompt'; } catch { /* alte App */ } }
-  const t = (s) => (s === 'granted' ? '✅' : s === 'denied' ? '⛔' : s === '?' ? '–' : '❔');
-  el.textContent = `Kamera ${t(cam)} · Mikrofon ${t(mic)}`;
+  let cam = await q('camera'), mic = await q('microphone'), hasCam = true, appSettings = false;
+  if (Native.available) {
+    try {
+      const st = await Native.call('mediaStatus');
+      cam = st.camera ? 'granted' : mediaBlocked ? 'denied' : 'prompt';
+      mic = st.mic ? 'granted' : mediaBlocked ? 'denied' : 'prompt';
+      hasCam = st.hasCamera !== false; appSettings = !!st.appSettings;
+    } catch { /* alte App */ }
+  }
+  if (!$('#media-state')) return;
+  const chip = (label, s) => `<span class="perm ${s}">${s === 'granted' ? '✅' : s === 'denied' ? '⛔' : '❔'} ${label}: ${s === 'granted' ? 'erlaubt' : s === 'denied' ? 'abgelehnt' : 'noch nicht erlaubt'}</span>`;
+  el.innerHTML = (hasCam ? chip('Kamera', cam) : '<span class="perm">📷 keine Kamera</span>') + chip('Mikrofon', mic);
+  const all = (cam === 'granted' || !hasCam) && mic === 'granted';
+  const btn = $('[data-act="media-allow"]');
+  if (btn) { btn.textContent = all ? '✅ Alles erlaubt – nochmal prüfen' : '✅ Kamera & Mikrofon erlauben'; btn.classList.toggle('primary', !all); }
+  const denied = cam === 'denied' || mic === 'denied';
+  $('#media-help').innerHTML = !denied ? '' : Native.available
+    ? `<p class="attention-text">Android fragt nicht mehr nach. Öffne die Berechtigungen der Kinderkino-App und stelle Kamera und Mikrofon auf „Erlauben“ – danach hier zurück.</p>
+       <div class="row">${appSettings ? '<button class="btn" data-native="openAppSettings">⚙️ App-Berechtigungen öffnen</button>' : '<button class="btn" data-native="openSettings">⚙️ Android-Einstellungen öffnen</button><span class="hint">→ Apps → Kinderkino → Berechtigungen</span>'}</div>`
+    : `<p class="attention-text">Der Browser fragt nicht mehr nach. Tippe oben in der Adresszeile auf das Schloss bzw. ⓘ-Symbol → Berechtigungen → Kamera und Mikrofon erlauben, dann die Seite neu laden.</p>`;
 }
 
 /** Bereich für die Android-App: Kiosk-Status und Freigabe für Eltern. */
@@ -646,12 +666,23 @@ parentBody.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'media-allow') {
+    b.disabled = true;
     try {
-      if (Native.available) { const r = await Native.call('mediaPermission'); if (r && r.camera === false && r.mic === false) throw new Error('abgelehnt'); }
-      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+      if (Native.available) { try { await Native.call('mediaPermission'); } catch { /* alte App */ } }
+      let s;
+      try { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); }
+      catch (err) {
+        if (err.name === 'NotFoundError' || err.name === 'OverconstrainedError') s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        else throw err;
+      }
       s.getTracks().forEach((t) => t.stop());
-      toast('Erlaubt ✔');
-    } catch (err) { toast('Nicht erlaubt oder keine Kamera vorhanden (' + err.message + ')', 4000); }
+      mediaBlocked = false;
+      toast('Kamera & Mikrofon erlaubt ✔');
+    } catch (err) {
+      mediaBlocked = err.name === 'NotAllowedError' || err.name === 'SecurityError';
+      toast(mediaBlocked ? 'Nicht erlaubt – siehe Hinweis unten' : 'Hat nicht geklappt: ' + err.message, 4000);
+    }
+    b.disabled = false;
     return renderMediaState();
   }
   const row = b.closest('[data-key]');
@@ -960,3 +991,6 @@ parentBody.addEventListener('input', (e) => {
   const el = e.target;
   if (el.matches('[data-vol], [data-volmax]')) { const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value + ' %'; }
 });
+
+// Zurück aus den Android-/Browser-Einstellungen: Berechtigungen neu anzeigen
+document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'parent') { mediaBlocked = false; renderMediaState(); } });

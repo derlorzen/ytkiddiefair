@@ -1,5 +1,5 @@
 /* Service Worker: App offline startbar machen, Vorschaubilder zwischenspeichern. */
-const VERSION = 'kk-v29';
+const VERSION = 'kk-v30';
 const SHELL = ['./', 'index.html', 'styles.css', 'games.css', 'config.js', 'vendor/pocketbase.umd.js', 'js/core.js', 'js/youtube.js', 'js/kid.js', 'js/sync.js', 'js/native.js', 'js/live.js', 'js/suggestions.js', 'js/parent.js', 'js/games/kit.js', 'js/games/robo.js', 'js/games/zahlen.js', 'js/games/buchstaben.js', 'js/games/klotz.js', 'js/games/bruno.js', 'js/games/eule.js', 'js/games/merkzug.js', 'js/games/logik.js', 'js/games/ruhe.js', 'vendor/pixi-legacy.min.js', 'assets/games/bruno/atlas.json', 'assets/games/bruno/atlas.webp', 'assets/games/klotz/atlas.json', 'assets/games/klotz/atlas.webp', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 const THUMBS = 'kk-thumbs';
 

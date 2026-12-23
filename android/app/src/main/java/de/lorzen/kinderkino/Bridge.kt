@@ -64,6 +64,9 @@ class Bridge(private val activity: MainActivity) {
             "setKiosk" -> { k.enabled = args.optBoolean("enabled", true); status() }
             "awake" -> { activity.keepAwake(args.optBoolean("on")); true }
             "openSettings" -> { open(Intent(Settings.ACTION_SETTINGS)); true }
+            "openAppSettings" -> {
+                open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", activity.packageName, null))); true
+            }
             "openWifi" -> { open(Intent(Settings.ACTION_WIFI_SETTINGS)); true }
             "openHomeSettings" -> { open(Intent(Settings.ACTION_HOME_SETTINGS)); true }
             "removeDeviceOwner" -> { k.removeDeviceOwner(); status() }
@@ -110,6 +113,7 @@ class Bridge(private val activity: MainActivity) {
             .put("camera", activity.hasPerm(android.Manifest.permission.CAMERA))
             .put("mic", activity.hasPerm(android.Manifest.permission.RECORD_AUDIO))
             .put("hasCamera", pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY))
+            .put("appSettings", true)
     }
 
     private fun open(intent: Intent) {

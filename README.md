@@ -199,6 +199,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - 🌙 **Ruhe-Ecke:** kurze Atemübung mit Ballon (oben in der Spiele-Übersicht und automatisch beim Pause-Knopf).
 - **Zwei Timer:** Spiele haben ein eigenes Zeitkonto (🎮), getrennt von YouTube (⏳); beide sind im Elternbereich unter ⏱️ Zeit & Aufgaben einstellbar. Bonus-Minuten aus Aufgaben gelten wahlweise für beide, nur Videos oder nur Spiele. Unter Heute lässt sich jedes Konto einzeln aufstocken. Im Elternbereich (🎮 Spiele) lässt sich einstellen, dass die Lernspiele nicht zählen. Dort lassen sich auch einzelne Spiele ausblenden oder die Vorlesestimme abschalten.
 - Der Fortschritt (Sterne je Level) wird im Konto gespeichert (Collection `progress`) und zwischen den Geräten abgeglichen.
+- **Kamera & Mikrofon erlauben:** Elternbereich → ⚙️ Konto → „Kamera & Mikrofon auf diesem Gerät“, auf jedem Gerät (Eltern-Handy und Kindergerät). Ein Knopf, Statusanzeige; fragt das Gerät nicht mehr nach, führt ein Knopf direkt zu den App-Berechtigungen (Android-App ab 1.4) bzw. es gibt eine Anleitung für den Browser.
 - **Lautstärke aus der Ferne:** Elternbereich → 🏠 Heute → „Geräte gerade“: pro Kindergerät Schieberegler und 🔇 Stumm, darunter eine Höchstgrenze für alle Kindergeräte. In der Android-App (ab 1.3) wird die echte Geräte-Lautstärke gestellt und die Lauter-Taste stoppt an der Grenze; im Browser, auf dem iPad und bei Geräten ohne eigene Lautstärke (z. B. Fire TV am Fernseher) gilt die Einstellung für den Ton innerhalb von Kinderkino.
 - **Datensicherung:** als Datei oder automatisch ins eigene Google Drive, Wiederherstellen per Klick (siehe unten).
 - **Sanftes Ende:** Elternbereich → ⏱️ Zeit → „Sanftes Ende“. Vorwarnung (2/5/10 Min. vorher), das laufende Video (höchstens 5 Min. Überzeit) bzw. die laufende Spielrunde (max. 3 Min.) darf zu Ende gehen, danach ein ruhiger Abschluss-Bildschirm mit Vorschlag zur Ruhe-Ecke. Ansagen lassen sich in der Aufnahme-Ecke selbst aufnehmen („Gleich ist Schluss“, „Letztes Mal“).
@@ -215,10 +216,10 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 Die App unter `android/` ist eine schlanke Hülle um diese Web-App. Sie bringt Werbefilter, Sperrmodus,
 Fernbedienung und Display-an-während-Video mit. Konto, Kanäle und Zeitkonto bleiben dieselben wie im Browser.
 
-**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.3.apk` öffnen und die Installation aus
+**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.4.apk` öffnen und die Installation aus
 unbekannten Quellen erlauben.
 
-- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.3.apk`
+- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.4.apk`
   eingeben. Vorher unter *Einstellungen → Mein Fire TV → Entwickleroptionen → Apps unbekannter Herkunft*
   den Downloader freigeben. Kinderkino erscheint dann unter *Apps*.
 - Bedienung mit der Fernbedienung: Pfeiltasten wählen, OK spielt ab, Zurück geht zurück,
@@ -279,7 +280,7 @@ PB_BIN=/pfad/zu/pocketbase npm test   # oder vorhandenes PocketBase verwenden
 - `games.css`, `js/games/`: Spiele (kit.js = Grundgerüst mit Levelauswahl, Sprachausgabe, Tönen, Fortschritt; je eine Datei pro Spiel)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
 - `tools/bruno_sfx.py`: erzeugt die weichen Geräusche für Bruno
-- `downloads/kinderkino-1.3.apk`: fertige App zum Herunterladen
+- `downloads/kinderkino-1.4.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
 - `server/pb_hooks/`: Begrenzung der Registrierung, YouTube-Proxy, Verbindungsserver und Aufräumen
