@@ -252,7 +252,8 @@ const Live = {
       const inCall = Call.peer === d.device && Call.pc;
       const vs = (settings.volume && settings.volume.dev && settings.volume.dev[d.device]) || {};
       const vol = st.vol || {};
-      const lvl = Math.min(vs.v >= 0 ? vs.v : (vol.native && vol.sys != null ? vol.sys : 100), maxVol);
+      // Anzeige: was das Gerät wirklich meldet (auch selbst mit den Tasten gestellt), sonst der Eltern-Wert
+      const lvl = Math.min(vol.native && vol.sys != null && !vs.m ? vol.sys : vs.v >= 0 ? vs.v : vol.lvl >= 0 && !vol.muted ? vol.lvl : 100, maxVol);
       const muted = !!vs.m;
       const volNote = !st.vol ? 'wird beim nächsten Start übernommen'
         : vol.native ? `Geräte-Lautstärke${vol.sys != null ? ' · gerade ' + vol.sys + ' %' : ''}`

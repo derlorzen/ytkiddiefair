@@ -41,7 +41,11 @@ const Volume = {
         if (key !== this._applied) {
           // Höchstgrenze immer setzen; Lautstärke nur, wenn die Eltern sie (neu) gestellt haben,
           // damit das Kind darunter weiterhin selbst mit den Tasten regeln kann.
-          const r = await Native.call('setVolume', { max: this.max(), level: d ? this.level() : -1 });
+          // Beim Start nur auslesen (Grenze gilt trotzdem) – erst eine neue Änderung der Eltern stellt die Lautstärke.
+          // Stumm wird immer sofort angewendet.
+          const first = !this._applied;
+          const r = await Native.call('setVolume', { max: this.max(), level: d && (!first || d.m) ? this.level() : -1 });
+          this._sysAt = Date.now();
           // „fixed“: Gerät ohne eigene Lautstärke (z. B. Fire TV am Fernseher) → Ton in Kinderkino regeln
           this.native = !(r && r.fixed); this.sys = r && !r.fixed ? r.level : null;
         } else if (Date.now() - (this._sysAt || 0) > 10_000) {

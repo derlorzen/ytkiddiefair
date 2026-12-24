@@ -124,3 +124,20 @@ test('Ton aus und wieder an: vorige Lautstärke statt 100 %', async () => {
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('Beim Start: Geräte-Lautstärke auslesen statt alten Eltern-Wert zu setzen', async () => {
+  const { browser, page, errors } = await openApp({ settings: { volume: { max: 90, dev: {} } } });
+  try {
+    const r = await page.evaluate(async () => {
+      device.role = 'kid'; settings.volume.dev[device.id] = { v: 80, t: 1 };
+      const calls = []; Native.available = true;
+      Native.call = async (cmd, a) => { calls.push(a && a.level); return { level: 30, fixed: false }; };
+      Volume._applied = ''; Volume.native = null; await Volume.tick();
+      const st = Volume.status();
+      settings.volume.dev[device.id] = { v: 60, t: 2 }; await Volume.tick();   // Eltern ändern danach
+      return { calls, sys: st.sys };
+    });
+    assert.deepEqual(r, { calls: [-1, 60], sys: 30 });
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
