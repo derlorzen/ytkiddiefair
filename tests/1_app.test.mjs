@@ -69,3 +69,23 @@ test('sanftes Ende: Vorwarnung, letzte Runde, Abschluss mit Ruhe-Ecke', async ()
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('Elternbereich bleibt beim automatischen Neuzeichnen an derselben Stelle', async () => {
+  const { browser, page, errors } = await openApp({ viewport: { width: 390, height: 700 }, parentTab: 'time' });
+  try {
+    await page.evaluate(() => show('parent')); await page.waitForTimeout(500);
+    const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    assert.ok(max > 600, 'Seite lang genug zum Testen');
+    await page.mouse.wheel(0, 700); await page.waitForTimeout(400);
+    const y0 = await page.evaluate(() => scrollY);
+    assert.ok(y0 > 500);
+    // so wie beim Abgleich: rerender() → show('parent') → renderParent()
+    await page.evaluate(() => { rerender(); renderParent(); });
+    await page.waitForTimeout(1800);
+    assert.equal(await page.evaluate(() => scrollY), y0, 'Position bleibt');
+    // Wechsel in einen anderen Bildschirm und zurück beginnt oben
+    await page.evaluate(() => { show('home'); show('parent'); }); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

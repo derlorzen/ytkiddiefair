@@ -218,7 +218,8 @@ function addCompletion(task, status, via) {
 let screen = null;
 let prevScreen = null;
 function show(name) {
-  if (name !== screen) prevScreen = screen;
+  const changed = name !== screen;
+  if (changed) prevScreen = screen;
   if (screen === 'player' && name !== 'player' && typeof stopPlayer === 'function') stopPlayer();
   if (screen === 'game' && name !== 'game' && window.GameKit) GameKit.stopGame();
   screen = name;
@@ -226,7 +227,7 @@ function show(name) {
   const render = { home: 'renderHome', tasks: 'renderTasks', album: 'renderAlbum', parent: 'renderParent', bedtime: 'renderBedtime', account: 'renderAccount', games: 'renderGames', game: 'renderGame' }[name];
   if (render && typeof window[render] === 'function') window[render]();
   updateTimers();
-  window.scrollTo(0, 0);
+  if (changed) window.scrollTo(0, 0);   // beim Neuzeichnen desselben Bildschirms an der Stelle bleiben
   if (typeof tvAutoFocus === 'function') tvAutoFocus();
   if (window.Live) Live.reportSoon();
 }

@@ -8,6 +8,7 @@ const fmtTime = (iso) => { try { return new Date(iso).toLocaleTimeString('de-DE'
  * Elternbereich
  * ================================================================ */
 function renderParent() {
+  const keep = parentKeep();
   const s = settings;
   const isParentDevice = device.role === 'parent' && Sync.loggedIn;
   $('#btn-parent-done').textContent = isParentDevice ? '👶 Kinderansicht' : 'Fertig';
@@ -249,6 +250,29 @@ function renderParent() {
   Live.renderHistory();
   renderInsights();
   renderMediaState();
+  parentRestore(keep);
+}
+
+/* ---------- Beim Neuzeichnen an derselben Stelle bleiben ---------- */
+let parentTouchedAt = 0;   // letzte eigene Bewegung (Scrollen, Tippen) der Eltern
+['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, () => { parentTouchedAt = performance.now(); }, { passive: true, capture: true }));
+
+/** Scroll-Position und aufgeklappte Bereiche merken (nur wenn der Elternbereich schon offen ist). */
+function parentKeep() {
+  const body = $('#parent-body');
+  if (screen !== 'parent' || !body || !body.firstElementChild) return null;
+  const open = [...body.querySelectorAll('details[open] > summary')].map((x) => x.textContent.trim());
+  return { y: window.scrollY, tab: parentTab, open, at: performance.now() };
+}
+
+function parentRestore(k) {
+  if (!k || k.tab !== parentTab) return;
+  const body = $('#parent-body');
+  if (k.open.length) body.querySelectorAll('details > summary').forEach((x) => { if (k.open.includes(x.textContent.trim())) x.parentElement.open = true; });
+  const go = () => { if (parentTouchedAt <= k.at && screen === 'parent' && Math.abs(window.scrollY - k.y) > 1) window.scrollTo(0, k.y); };
+  go();
+  // Manche Bereiche laden kurz nach („Lade …“) und ändern die Höhe – dann nochmal an dieselbe Stelle
+  [60, 250, 700, 1500].forEach((ms) => setTimeout(go, ms));
 }
 
 /** Gewählter Reiter im Elternbereich (bleibt beim Neuzeichnen erhalten). */
