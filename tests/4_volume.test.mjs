@@ -65,3 +65,62 @@ test('Lautstärke in der Android-App: Geräte-Lautstärke und Grenze an die App'
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('Fernsteuerung: Pause und Weiter vom Eltern-Handy', async () => {
+  const u = await newUser('ctl', 'Papa');
+  const K = await openApp();
+  const P = await openApp({ viewport: { width: 390, height: 844 }, parentTab: 'today' });
+  try {
+    await K.page.evaluate(async (e) => {
+      await Sync.login(e, 'passwort123'); device.role = 'kid'; saveDevice();
+      window.YT = window.YT || {}; YT.PlayerState = YT.PlayerState || { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 };
+      window.ytSt = 1;
+      player = { getPlayerState: () => ytSt, pauseVideo() { ytSt = 2; playerState = 2; }, playVideo() { ytSt = 1; playerState = 1; },
+        setVolume() {}, mute() {}, unMute() {}, stopVideo() {}, getCurrentTime: () => 10, seekTo() {} };
+      playerState = 1; playingNow = { id: 'dQw4w9WgXcQ', since: Date.now() }; screen = 'player';
+      await Live.report(true);
+    }, u.email);
+    const kidId = await K.page.evaluate(() => device.id);
+    await P.page.evaluate(async (e) => { await Sync.login(e, 'passwort123'); device.role = 'parent'; saveDevice(); await Live.pullDevices(); show('parent'); }, u.email);
+    await P.page.waitForTimeout(800);
+    const dev = P.page.locator(`[data-dev="${kidId}"]`);
+    await dev.locator('[data-act="remote-pause"]').click();
+    for (let i = 0; i < 20 && await K.page.evaluate(() => ytSt) !== 2; i++) await K.page.waitForTimeout(300);
+    assert.equal(await K.page.evaluate(() => ytSt), 2, 'Kind pausiert');
+    await dev.locator('[data-act="remote-play"]').waitFor({ timeout: 5000 });
+    if (process.env.KK_SHOTS) await dev.screenshot({ path: process.env.KK_SHOTS + '/remote-ctl.png' });
+    await dev.locator('[data-act="remote-play"]').click();
+    for (let i = 0; i < 20 && await K.page.evaluate(() => ytSt) !== 1; i++) await K.page.waitForTimeout(300);
+    assert.equal(await K.page.evaluate(() => ytSt), 1, 'Kind spielt weiter');
+    await dev.locator('[data-act="remote-pause"]').waitFor({ timeout: 5000 });
+    assert.deepEqual(K.errors, []); assert.deepEqual(P.errors, []);
+  } finally { await K.browser.close(); await P.browser.close(); }
+});
+
+test('Ton aus und wieder an: vorige Lautstärke statt 100 %', async () => {
+  const { browser, page, errors } = await openApp({ settings: { volume: { max: 100, dev: {} } } });
+  try {
+    const r = await page.evaluate(async () => {
+      device.role = 'kid'; const calls = []; let sys = 35; Native.available = true;
+      Native.call = async (cmd, a) => { if (cmd === 'setVolume' && a.level >= 0) sys = a.level; calls.push(a && a.level); return { level: sys, fixed: false }; };
+      Volume._applied = ''; Volume.native = null; await Volume.tick();   // Kind hat selbst 35 % gestellt
+      // Eltern: Stumm (so wie der Knopf es speichert) …
+      const id = device.id; settings.volume.dev[id] = { m: true, t: 1 }; await Volume.tick();
+      const mutedLevel = sys;
+      // … und Ton wieder an (Gerät hat noch keinen Eltern-Wert)
+      settings.volume.dev[id] = { m: false, t: 2 }; await Volume.tick();
+      return { mutedLevel, after: sys };
+    });
+    assert.deepEqual(r, { mutedLevel: 0, after: 35 });
+    // Elternseite: Stumm-Knopf speichert die aktuelle Geräte-Lautstärke mit
+    const v = await page.evaluate(() => {
+      device.role = 'parent'; Live.renderPanel = () => {}; settings.volume.dev = {};
+      Live.devices.k1 = { device: 'k1', status: { vol: { native: true, sys: 42, lvl: 100 } }, updated: new Date().toISOString() };
+      const b = document.createElement('button'); b.dataset.act = 'vol-mute';
+      const w = document.createElement('div'); w.dataset.dev = 'k1'; w.appendChild(b); $('#parent-body').appendChild(w);
+      b.click(); return new Promise((ok) => setTimeout(() => ok(settings.volume.dev.k1), 100));
+    });
+    assert.equal(v.m, true); assert.equal(v.v, 42);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

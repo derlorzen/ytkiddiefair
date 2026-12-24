@@ -678,10 +678,28 @@ parentBody.addEventListener('click', async (e) => {
   }
   if (act === 'call-watch' || act === 'call-talk') return Call.start(b.closest('[data-dev]').dataset.dev, act === 'call-talk');
   if (act === 'call-open') { $('#call-modal').hidden = false; return; }
+  if (act === 'remote-pause' || act === 'remote-play') {
+    const id = b.closest('[data-dev]').dataset.dev;
+    b.disabled = true;
+    try {
+      await Call.signal(id, 'control', { cmd: act === 'remote-play' ? 'play' : 'pause' }, 'ctl' + Date.now().toString(36));
+      const d = Live.devices[id];
+      if (d && d.status) d.status.playing = act === 'remote-play';   // sofort anzeigen, Gerät meldet gleich den echten Stand
+      Live.renderPanel();
+    } catch (err) { b.disabled = false; toast('Hat nicht geklappt: ' + err.message, 4000); }
+    return;
+  }
   if (act === 'vol-mute') {
     const id = b.closest('[data-dev]').dataset.dev;
     const cur = (settings.volume && settings.volume.dev && settings.volume.dev[id]) || {};
-    Volume.set(id, { m: !cur.m }); return Live.renderPanel();
+    const patch = { m: !cur.m };
+    if (!cur.m) {
+      // Stumm: aktuelle Lautstärke festhalten (auch wenn das Kind sie selbst mit den Tasten gestellt hat)
+      const vol = ((Live.devices[id] || {}).status || {}).vol || {};
+      const now = vol.native && vol.sys > 0 ? vol.sys : cur.v >= 0 ? cur.v : vol.lvl > 0 ? vol.lvl : null;
+      if (now != null) patch.v = Math.min(now, Volume.max());
+    }
+    Volume.set(id, patch); return Live.renderPanel();
   }
   if (act === 'rename-dev') {
     const id = b.closest('[data-dev]').dataset.dev;

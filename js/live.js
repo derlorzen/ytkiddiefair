@@ -239,7 +239,10 @@ const Live = {
         const mins = st.since ? Math.max(0, Math.round((now - Date.parse(st.since)) / 60000)) : 0;
         what = `<span class="live-video"><img src="${thumbUrl(st.video.id, 'default')}" alt="">
           <span><b>${st.playing ? '▶️' : '⏸️'} ${esc(st.video.title || 'Video')}</b>
-          <small>${st.video.src ? esc(st.video.src) + ' · ' : ''}${st.playing ? 'läuft' : 'pausiert'}${mins ? ' · seit ' + mins + ' Min' : ''}</small></span></span>`;
+          <small>${st.video.src ? esc(st.video.src) + ' · ' : ''}${st.playing ? 'läuft' : 'pausiert'}${mins ? ' · seit ' + mins + ' Min' : ''}</small></span></span>
+          ${online ? `<div class="row live-ctl">${st.playing
+            ? '<button class="btn" data-act="remote-pause">⏸️ Pause</button>'
+            : '<button class="btn primary" data-act="remote-play">▶️ Weiter</button>'}</div>` : ''}`;
       } else if (st.screen === 'game' && st.game) {
         what = `<span class="live-video"><span class="hist-emoji">${esc(st.game.emoji || '🎮')}</span>
           <span><b>${esc(st.game.title)}</b><small>${st.game.level ? 'spielt Level ' + st.game.level : 'wählt ein Level'}</small></span></span>`;
@@ -467,6 +470,16 @@ const Call = {
     if (r.kind === 'busy') { if (r.call === this.id) this.end('Dieses Gerät ist gerade mit einem anderen Eltern-Gerät verbunden.'); return; }
     if (r.kind === 'hangup') { if (r.call === this.id) this.end(this.role === 'parent' ? 'Verbindung beendet.' : ''); return; }
     if (r.kind === 'offer') return this.onOffer(r);
+    if (r.kind === 'control') {
+      const cmd = r.data && r.data.cmd;
+      if (['play', 'pause'].includes(cmd) && window.kkMedia) {
+        const before = window.YT && player && player.getPlayerState ? player.getPlayerState() : -1;
+        kkMedia(cmd);
+        if (cmd === 'play' && before !== YT.PlayerState.PLAYING && remainingSec() <= 0 && !SoftEnd.active('video')) toast('Die Video-Zeit ist für heute vorbei.');
+        if (cmd === 'pause' && before === YT.PlayerState.PLAYING) toast('⏸️ Pause', 2500);
+      }
+      setTimeout(() => Live.report(true), 400);
+    }
   },
 
   /** Kamera/Mikro holen, ohne das Kind mit einer Rückfrage zu überraschen. */

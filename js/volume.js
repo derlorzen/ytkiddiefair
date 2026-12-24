@@ -18,7 +18,9 @@ const Volume = {
   level() {
     const d = this.mine();
     if (d && d.m) return 0;
-    return Math.min(d && d.v >= 0 ? Number(d.v) : 100, this.max());
+    // ohne Eltern-Wert: die Lautstärke von vor dem Stummschalten (z. B. selbst mit den Tasten gestellt)
+    const pre = store.get('kk.volPre', null);
+    return Math.min(d && d.v >= 0 ? Number(d.v) : pre >= 0 && pre !== null ? Number(pre) : 100, this.max());
   },
   /** Faktor für Töne innerhalb von Kinderkino (1 = unverändert). Mit Android-App regelt das Gerät selbst. */
   gain() {
@@ -30,6 +32,9 @@ const Volume = {
   async tick() {
     if (device.role === 'parent') return;
     const d = this.mine();
+    // Beim Stummschalten die aktuelle Geräte-Lautstärke merken, damit „Ton an“ dorthin zurückgeht
+    if (d && d.m && !this._muted && this.sys > 0) store.set('kk.volPre', this.sys);
+    this._muted = !!(d && d.m);
     const key = JSON.stringify([d && d.v, d && d.m, d && d.t, this.max()]);
     if (window.Native && Native.available && this.native !== false) {
       try {
