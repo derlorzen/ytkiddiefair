@@ -274,6 +274,8 @@
       return `<h2>🎨 Eigene Ausmalbilder</h2>
         <p class="hint">Ein Foto von einer Ausmalvorlage oder eine Bilddatei hochladen – Kinderkino macht daraus schwarze Linien zum Ausmalen.
           Am besten klappt es mit klaren, dunklen Umrissen auf hellem Papier. Nur eure Familie sieht die Bilder.</p>
+        ${window.Native && Native.available && Native.status && Native.status.version && Native.status.version < '1.5'
+          ? `<p class="attention-text">In dieser App-Version (${esc(Native.status.version)}) öffnet sich beim Hochladen keine Bildauswahl. Bitte die App aktualisieren: im Browser <b>${esc(location.host)}/kinderkino-${APK_VERSION}.apk</b> öffnen – oder das Bild im Browser hochladen.</p>` : ''}
         ${Sync.loggedIn ? `<label class="btn primary mal-up">📷 Bild hochladen<input type="file" accept="image/*" data-malup hidden></label>` : '<p class="hint">Dafür braucht es ein Elternkonto.</p>'}
         ${mine.length ? `<div class="mal-own">${mine.map((c) => `<span class="mal-own-item" data-clip="${esc(c.id)}"><img alt="" data-malthumb="${esc(c.id)}"><small>${esc(c.text || '')}</small>
           <button class="btn ghost small" data-act="mal-del" aria-label="Löschen">🗑️</button></span>`).join('')}</div>` : ''}`;

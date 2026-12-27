@@ -20,6 +20,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.content.Intent
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -178,6 +180,19 @@ class MainActivity : Activity() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread { handleMediaRequest(request) }
             }
+
+            /** Datei auswählen (z. B. eigene Ausmalbilder im Elternbereich). Ohne das passiert im WebView nichts. */
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                return try {
+                    startActivityForResult(Intent.createChooser(params.createIntent(), "Bild auswählen"), REQ_FILE)
+                    true
+                } catch (e: Exception) {
+                    fileCallback = null
+                    false
+                }
+            }
         }
         web.webChromeClient = chromeClient
     }
@@ -225,6 +240,18 @@ class MainActivity : Activity() {
     private fun grantGranted(request: PermissionRequest, want: List<String>) {
         val ok = want.filter { hasPerm(androidPerm(it)) }
         if (ok.isEmpty()) request.deny() else request.grant(ok.toTypedArray())
+    }
+
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    @Deprecated("startActivityForResult reicht hier")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_FILE) {
+            fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            fileCallback = null
+            return
+        }
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -330,5 +357,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_MEDIA = 42
+        private const val REQ_FILE = 43
     }
 }

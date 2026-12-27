@@ -3,7 +3,7 @@
 'use strict';
 
 /** Aktuelle Android-App unter /kinderkino-<Version>.apk (downloads/). Bei neuer APK hier anpassen. */
-const APK_VERSION = '1.4';
+const APK_VERSION = '1.5';
 
 const Native = (() => {
   const ch = window.KinderkinoApp;       // moderne WebView: nur für unsere eigene Adresse freigegeben

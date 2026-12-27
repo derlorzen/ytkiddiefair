@@ -218,10 +218,10 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 Die App unter `android/` ist eine schlanke Hülle um diese Web-App. Sie bringt Werbefilter, Sperrmodus,
 Fernbedienung und Display-an-während-Video mit. Konto, Kanäle und Zeitkonto bleiben dieselben wie im Browser.
 
-**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.4.apk` öffnen und die Installation aus
+**Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.5.apk` öffnen und die Installation aus
 unbekannten Quellen erlauben.
 
-- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.4.apk`
+- **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.5.apk`
   eingeben. Vorher unter *Einstellungen → Mein Fire TV → Entwickleroptionen → Apps unbekannter Herkunft*
   den Downloader freigeben. Kinderkino erscheint dann unter *Apps*.
 - Bedienung mit der Fernbedienung: Pfeiltasten wählen, OK spielt ab, Zurück geht zurück,
@@ -282,7 +282,7 @@ PB_BIN=/pfad/zu/pocketbase npm test   # oder vorhandenes PocketBase verwenden
 - `games.css`, `js/games/`: Spiele (kit.js = Grundgerüst mit Levelauswahl, Sprachausgabe, Tönen, Fortschritt; je eine Datei pro Spiel)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
 - `tools/bruno_sfx.py`: erzeugt die weichen Geräusche für Bruno
-- `downloads/kinderkino-1.4.apk`: fertige App zum Herunterladen
+- `downloads/kinderkino-1.5.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
 - `server/pb_hooks/`: Begrenzung der Registrierung, YouTube-Proxy, Verbindungsserver und Aufräumen
