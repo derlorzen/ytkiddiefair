@@ -67,7 +67,7 @@ const Clips = {
       const r = await fetch(url);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const blob = await r.blob();
-      if (cache) await cache.put(key, new Response(blob, { headers: { 'Content-Type': blob.type || (c.kind === 'video' ? 'video/webm' : 'audio/webm') } }));
+      if (cache) await cache.put(key, new Response(blob, { headers: { 'Content-Type': blob.type || (c.kind === 'video' ? 'video/webm' : c.kind === 'image' ? 'image/png' : 'audio/webm') } }));
       res = new Response(blob);
     }
     const u = URL.createObjectURL(await res.blob());
@@ -287,7 +287,7 @@ function clipsPanelHtml() {
 
 function renderClipsPanel() {
   const el = $('#clips-panel'); if (!el) return;
-  const n = Clips.list.length;
+  const n = Clips.list.filter((c) => c.kind !== 'image').length;
   el.innerHTML = `<h2>🎬 Eure Videos für dein Kind</h2>
     <p class="hint">Nehmt kurze Sätze auf – dein Kind sieht euch dann in einer runden Blase, z. B. wenn es ein Level geschafft hat.
       Mehrere Aufnahmen pro Anlass wechseln sich ab. Nur eure Familie kann sie sehen.</p>

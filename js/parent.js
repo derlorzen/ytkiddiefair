@@ -191,7 +191,7 @@ function renderParent() {
     </details>
   </section>`)}
 
-  ${page('games', clipsPanelHtml() + gamesPanelHtml(s))}
+  ${page('games', clipsPanelHtml() + '<section class="panel" id="mal-panel"></section>' + gamesPanelHtml(s))}
 
   ${page('stats', `
   <section class="panel" id="insights-panel"><h2>📈 Auswertung</h2><p class="hint">Lade …</p></section>
@@ -244,7 +244,8 @@ function renderParent() {
   renderFamily();
   Backup.render();
   renderClipsPanel();
-  if (window.Clips) Clips.refresh().then(() => renderClipsPanel());
+  if (window.MalParent) MalParent.render();
+  if (window.Clips) Clips.refresh().then(() => { renderClipsPanel(); if (window.MalParent) MalParent.render(); });
   renderNativePanel();
   Live.renderPanel();
   Live.renderHistory();
@@ -559,6 +560,7 @@ const parentBody = $('#parent-body');
 
 parentBody.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.matches('[data-malup]')) return MalParent.onFile(el);
   if (el.matches('[data-vol]')) { Volume.set(el.closest('[data-dev]').dataset.dev, { v: Number(el.value), m: false }); el.blur(); return Live.renderPanel(); }
   if (el.matches('[data-volmax]')) { Volume.setMax(Number(el.value)); el.blur(); return Live.renderPanel(); }
   if (el.dataset.bk === 'file') { const f = el.files[0]; el.value = ''; return Backup.uploadFile(f); }
@@ -658,6 +660,7 @@ parentBody.addEventListener('click', async (e) => {
   }
   if (act === 'rec') return Recorder.open(b.dataset.cat);
   if (act === 'clip-play') { const c = Clips.list.find((x) => x.id === b.closest('[data-clip]').dataset.clip); if (c) Clips.show(c, () => {}); return; }
+  if (act === 'mal-del') return MalParent.del(b.closest('[data-clip]').dataset.clip);
   if (act === 'clip-del') {
     const id = b.closest('[data-clip]').dataset.clip;
     if (!confirm('Diese Aufnahme löschen?')) return;

@@ -526,13 +526,13 @@ const GameKit = {
     const list = this.enabledGames();
     $('#games-grid').innerHTML = list.map((g) => {
       const st = this.totalStars(g.id); const max = g.total * 3;
-      const starsHtml = g.endless ? starPile(this.bankTotal(g.id), { cls: 'sp-card' }) : `⭐ ${st} / ${max}`;
+      const starsHtml = g.noStars ? '' : g.endless ? starPile(this.bankTotal(g.id), { cls: 'sp-card' }) : `⭐ ${st} / ${max}`;
       const locked = !this.isFree(g) && gameRemainingSec() <= 0;
       return `<button class="game-card ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
         ${g.cover ? `<img class="gc-cover" src="${g.cover}" alt="" draggable="false">` : `<span class="gc-emoji">${g.emoji}</span>`}
         <b>${esc(g.title)}</b>
         <small>${esc(g.short)}</small>
-        <span class="gc-stars">${starsHtml}${this.isFree(g) ? ' · 🧠 zählt nicht zur Zeit' : ''}</span>
+        <span class="gc-stars">${starsHtml}${this.isFree(g) ? (starsHtml ? ' · ' : '') + '🧠 zählt nicht zur Zeit' : ''}</span>
         ${locked ? '<span class="gc-lock">⏳</span>' : ''}
       </button>`;
     }).join('') || '<div class="empty"><p>Mama oder Papa haben gerade keine Spiele freigegeben.</p></div>';
@@ -559,6 +559,10 @@ const GameKit = {
 
   renderSelect() {
     const g = this.current; const st = this.stars(g.id);
+    if (g.renderPicker) {   // freie Auswahl ohne Level und Sterne (z. B. Malbuch)
+      $('#game-title').textContent = `${g.emoji} ${g.title}`; $('#game-hint').hidden = true; $('#btn-game-say').hidden = false;
+      return g.renderPicker($('#game-stage'), (i) => this.startLevel(i));
+    }
     if (g.endless) return this.renderEndless(g);
     $('#game-title').textContent = `${g.emoji} ${g.title}`;
     $('#game-hint').hidden = true;

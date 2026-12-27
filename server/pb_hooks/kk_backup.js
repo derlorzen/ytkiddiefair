@@ -101,7 +101,7 @@ function importFamily(ownerId, text) {
         rec.set("cat", String(f.meta.cat || "praise").slice(0, 20));
         rec.set("text", String(f.meta.text || "").slice(0, 120));
         rec.set("by", String(f.meta.by || "").slice(0, 60));
-        rec.set("kind", f.meta.kind === "audio" ? "audio" : "video");
+        rec.set("kind", ["audio", "image"].includes(f.meta.kind) ? f.meta.kind : "video");
         rec.set("file", $filesystem.fileFromPath(f.path));
         tx.save(rec);
         counts.clips++;
