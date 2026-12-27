@@ -309,7 +309,8 @@
           ? `<p class="attention-text">In dieser App-Version (${esc(Native.status.version)}) öffnet sich beim Hochladen keine Bildauswahl. Bitte die App aktualisieren: im Browser <b>${esc(location.host)}/kinderkino-${APK_VERSION}.apk</b> öffnen – oder das Bild im Browser hochladen.</p>` : ''}
         ${Sync.loggedIn ? `<label class="btn primary mal-up">📷 Bild oder PDF hochladen<input type="file" accept="image/*,application/pdf,.pdf" data-malup hidden></label>` : '<p class="hint">Dafür braucht es ein Elternkonto.</p>'}
         ${mine.length ? `<div class="mal-own">${mine.map((c) => `<span class="mal-own-item" data-clip="${esc(c.id)}"><img alt="" data-malthumb="${esc(c.id)}"><small>${esc(c.text || '')}</small>
-          <button class="btn ghost small" data-act="mal-del" aria-label="Löschen">🗑️</button></span>`).join('')}</div>` : ''}`;
+          <span class="mal-own-btns"><button class="btn small" data-act="mal-rot" aria-label="Drehen">↻ Drehen</button>
+          <button class="btn ghost small" data-act="mal-del" aria-label="Löschen">🗑️</button></span></span>`).join('')}</div>` : ''}`;
     },
     render() {
       const el = $('#mal-panel'); if (!el) return;
@@ -333,6 +334,26 @@
       if (lab) { lab.classList.remove('busy'); delete lab.dataset.busy; }
       await Clips.refresh(true);
       input.value = ''; this.render();
+    },
+    /** Um 90° im Uhrzeigersinn drehen. Neue Aufnahme statt Änderung, damit alle Geräte die neue Datei laden. */
+    async rotate(id, btn) {
+      const c = Clips.list.find((x) => x.id === id); if (!c) return;
+      if (btn) btn.disabled = true;
+      try {
+        const img = await loadImg(await Clips.blobUrl(c));
+        const cv = document.createElement('canvas'); cv.width = img.height; cv.height = img.width;
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+        g.translate(cv.width, 0); g.rotate(Math.PI / 2); g.drawImage(img, 0, 0);
+        const png = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+        const fd = new FormData();
+        fd.append('owner', Sync.ownerId); fd.append('cat', 'malbild'); fd.append('kind', 'image');
+        fd.append('text', c.text || ''); fd.append('by', c.by || ''); fd.append('file', png, 'malbild.png');
+        await Sync.pb.collection('clips').create(fd);
+        await Sync.pb.collection('clips').delete(id);
+        await DB.del('c-' + id);   // angefangenes Ausmalen passt nicht mehr zur gedrehten Vorlage
+        await Clips.refresh(true);
+      } catch (e) { toast('Drehen hat nicht geklappt: ' + e.message, 4000); }
+      this.render();
     },
     async del(id) {
       if (!confirm('Dieses Ausmalbild löschen?')) return;

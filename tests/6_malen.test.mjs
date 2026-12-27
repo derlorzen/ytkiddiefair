@@ -72,6 +72,15 @@ test('Malbuch: Eltern laden ein eigenes Ausmalbild hoch, Kind malt es aus', asyn
     await page.setInputFiles('[data-malup]', { name: 'Kreis.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') });
     await page.waitForSelector('.mal-own-item', { timeout: 10000 });
     assert.match(await page.textContent('#mal-panel'), /Kreis/);
+    // Drehen: aus Querformat (600×450) wird Hochformat, Name bleibt
+    const dims = () => page.evaluate(async () => { const c = Clips.of('malbild')[0]; const i = new Image(); i.src = await Clips.blobUrl(c); await i.decode(); return [i.width, i.height, c.text]; });
+    const [w0, h0] = await dims();
+    assert.ok(w0 > h0, 'Querformat');
+    await page.click('[data-act="mal-rot"]');
+    await page.waitForFunction((w) => Clips.of('malbild').length === 1 && document.querySelector('[data-act="mal-rot"]') && !document.querySelector('[data-act="mal-rot"]').disabled, w0, { timeout: 10000 });
+    await page.waitForTimeout(300);
+    const [w1, h1, name] = await dims();
+    assert.deepEqual([w1, h1, name], [h0, w0, 'Kreis'], 'gedreht');
     // Kind: eigenes Bild steht vorne in der Auswahl
     await page.evaluate(() => { device.role = 'kid'; saveDevice(); show('games'); });
     await page.click('[data-game="malen"]');

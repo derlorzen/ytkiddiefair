@@ -661,6 +661,7 @@ parentBody.addEventListener('click', async (e) => {
   if (act === 'rec') return Recorder.open(b.dataset.cat);
   if (act === 'clip-play') { const c = Clips.list.find((x) => x.id === b.closest('[data-clip]').dataset.clip); if (c) Clips.show(c, () => {}); return; }
   if (act === 'mal-del') return MalParent.del(b.closest('[data-clip]').dataset.clip);
+  if (act === 'mal-rot') return MalParent.rotate(b.closest('[data-clip]').dataset.clip, b);
   if (act === 'clip-del') {
     const id = b.closest('[data-clip]').dataset.clip;
     if (!confirm('Diese Aufnahme löschen?')) return;

@@ -645,3 +645,4 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
 .mal-own-item img { width: 100px; height: 100px; object-fit: contain; background: #fff; border-radius: 10px; border: 1px solid #eee; }
 .mal-own-item small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mal-up.busy[data-busy]::after { content: attr(data-busy); margin-left: 8px; font-weight: 400; font-size: 14px; }
+.mal-own-btns { display: flex; gap: 4px; }
