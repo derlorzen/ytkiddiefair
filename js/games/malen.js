@@ -256,27 +256,58 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
-  async function upload(file) {
+  /** pdf.js erst laden, wenn wirklich eine PDF kommt (groß, wird sonst nicht gebraucht). */
+  let pdfjsP = null;
+  function pdfjs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return pdfjsP || (pdfjsP = new Promise((ok, no) => {
+      const sc = document.createElement('script'); sc.src = 'vendor/pdfjs/pdf.min.js';
+      sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js'; ok(pdfjsLib); };
+      sc.onerror = () => { pdfjsP = null; no(new Error('PDF-Leser lädt nicht')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  const MAX_PAGES = 20;
+  /** Jede PDF-Seite als Bild (Blob), längste Seite ca. 1400 px. */
+  async function pdfPages(file, onPage) {
+    const lib = await pdfjs();
+    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const n = Math.min(doc.numPages, MAX_PAGES); const out = [];
+    for (let i = 1; i <= n; i++) {
+      if (onPage) onPage(i, n);
+      const page = await doc.getPage(i);
+      const v1 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: 1400 / Math.max(v1.width, v1.height) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      out.push(await new Promise((ok) => c.toBlob(ok, 'image/png')));
+      page.cleanup();
+    }
+    doc.destroy();
+    return { pages: out, total: doc.numPages };
+  }
+  const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+
+  async function upload(file, name) {
     if (!window.Sync || !Sync.loggedIn) { toast('Dafür braucht es ein Elternkonto (Elternbereich → Konto).', 4000); return; }
     const png = await toLineArt(file);
     const fd = new FormData();
     fd.append('owner', Sync.ownerId); fd.append('cat', 'malbild'); fd.append('kind', 'image');
-    fd.append('text', String(file.name || 'Eigenes Bild').replace(/\.[a-z0-9]+$/i, '').slice(0, 60));
+    fd.append('text', String(name || file.name || 'Eigenes Bild').replace(/\.[a-z0-9]+$/i, '').slice(0, 60));
     fd.append('by', (Sync.displayName || '').slice(0, 60));
     fd.append('file', png, 'malbild.png');
     await Sync.pb.collection('clips').create(fd);
-    await Clips.refresh(true);
   }
 
   window.MalParent = {
     html() {
       const mine = window.Clips ? Clips.of('malbild') : [];
       return `<h2>🎨 Eigene Ausmalbilder</h2>
-        <p class="hint">Ein Foto von einer Ausmalvorlage oder eine Bilddatei hochladen – Kinderkino macht daraus schwarze Linien zum Ausmalen.
+        <p class="hint">Ein Foto von einer Ausmalvorlage, eine Bilddatei oder eine PDF hochladen (jede Seite wird ein eigenes Bild) – Kinderkino macht daraus schwarze Linien zum Ausmalen.
           Am besten klappt es mit klaren, dunklen Umrissen auf hellem Papier. Nur eure Familie sieht die Bilder.</p>
         ${window.Native && Native.available && Native.status && Native.status.version && Native.status.version < '1.5'
           ? `<p class="attention-text">In dieser App-Version (${esc(Native.status.version)}) öffnet sich beim Hochladen keine Bildauswahl. Bitte die App aktualisieren: im Browser <b>${esc(location.host)}/kinderkino-${APK_VERSION}.apk</b> öffnen – oder das Bild im Browser hochladen.</p>` : ''}
-        ${Sync.loggedIn ? `<label class="btn primary mal-up">📷 Bild hochladen<input type="file" accept="image/*" data-malup hidden></label>` : '<p class="hint">Dafür braucht es ein Elternkonto.</p>'}
+        ${Sync.loggedIn ? `<label class="btn primary mal-up">📷 Bild oder PDF hochladen<input type="file" accept="image/*,application/pdf,.pdf" data-malup hidden></label>` : '<p class="hint">Dafür braucht es ein Elternkonto.</p>'}
         ${mine.length ? `<div class="mal-own">${mine.map((c) => `<span class="mal-own-item" data-clip="${esc(c.id)}"><img alt="" data-malthumb="${esc(c.id)}"><small>${esc(c.text || '')}</small>
           <button class="btn ghost small" data-act="mal-del" aria-label="Löschen">🗑️</button></span>`).join('')}</div>` : ''}`;
     },
@@ -288,8 +319,19 @@
     async onFile(input) {
       const f = input.files && input.files[0]; if (!f) return;
       const lab = input.closest('label'); if (lab) lab.classList.add('busy');
-      try { await upload(f); toast('Ausmalbild ist da 🎨'); }
-      catch (e) { toast('Hochladen hat nicht geklappt: ' + e.message, 4000); }
+      try {
+        if (isPdf(f)) {
+          const base = String(f.name || 'PDF').replace(/\.pdf$/i, '');
+          const { pages, total } = await pdfPages(f, (i, n) => { if (lab) lab.dataset.busy = `Seite ${i} von ${n} …`; });
+          for (let i = 0; i < pages.length; i++) {
+            if (lab) lab.dataset.busy = `Lade hoch ${i + 1} von ${pages.length} …`;
+            await upload(pages[i], pages.length > 1 ? `${base.slice(0, 48)} – Seite ${i + 1}` : base);
+          }
+          toast(pages.length === 1 ? 'Ausmalbild ist da 🎨' : `${pages.length} Ausmalbilder sind da 🎨` + (total > pages.length ? ` (nur die ersten ${MAX_PAGES} Seiten)` : ''), 4000);
+        } else { await upload(f); toast('Ausmalbild ist da 🎨'); }
+      } catch (e) { toast('Hochladen hat nicht geklappt: ' + e.message, 4000); }
+      if (lab) { lab.classList.remove('busy'); delete lab.dataset.busy; }
+      await Clips.refresh(true);
       input.value = ''; this.render();
     },
     async del(id) {

@@ -84,3 +84,41 @@ test('Malbuch: Eltern laden ein eigenes Ausmalbild hoch, Kind malt es aus', asyn
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+/** Kleine PDF mit zwei Seiten: je ein dick umrandetes Rechteck. */
+function makePdf() {
+  const page = (n) => `8 w 0.15 G ${60 + n * 20} 120 ${420 - n * 40} 560 re S`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>'];
+  for (let i = 0; i < 2; i++) {
+    const c = page(i);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${objs.length + 2} 0 R >>`);
+    objs.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+  }
+  let out = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+test('Malbuch: PDF hochladen – jede Seite wird ein Ausmalbild', async () => {
+  const u = await newUser('malpdf', 'Mama');
+  const { browser, page, errors } = await openApp({ viewport: { width: 390, height: 844 }, parentTab: 'games' });
+  try {
+    await page.evaluate(async (e) => { await Sync.login(e, 'passwort123'); device.role = 'parent'; saveDevice(); show('parent'); }, u.email);
+    await page.waitForSelector('[data-malup]', { state: 'attached' });
+    await page.setInputFiles('[data-malup]', { name: 'Vorlagen.pdf', mimeType: 'application/pdf', buffer: makePdf() });
+    await page.waitForFunction(() => document.querySelectorAll('.mal-own-item').length === 2, null, { timeout: 20000 });
+    const txt = await page.textContent('#mal-panel');
+    assert.match(txt, /Vorlagen – Seite 1/); assert.match(txt, /Vorlagen – Seite 2/);
+    await page.evaluate(() => { device.role = 'kid'; saveDevice(); show('games'); });
+    await page.click('[data-game="malen"]');
+    await page.locator('.mal-card', { hasText: 'Seite 1' }).click();
+    await page.waitForSelector('.g-malen.ready');
+    await tap(page, 400, 400);   // Mitte des Rechtecks
+    assert.deepEqual(await px(page, 400, 400), [229, 57, 53]);
+    assert.deepEqual(await px(page, 30, 400), [255, 255, 255], 'außerhalb bleibt weiß');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

@@ -141,3 +141,28 @@ test('Beim Start: Geräte-Lautstärke auslesen statt alten Eltern-Wert zu setzen
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('Altes Gerät aus der Liste entfernen; Malbuch zeigt Bildnamen statt Level', async () => {
+  const u = await newUser('del', 'Papa');
+  const P = await openApp({ viewport: { width: 390, height: 844 }, parentTab: 'today' });
+  try {
+    await P.page.evaluate(async (e) => {
+      await Sync.login(e, 'passwort123'); device.role = 'parent'; saveDevice();
+      const old = new Date(Date.now() - 3 * 864e5).toISOString();
+      for (const [dev, st] of [['altes-tab', { screen: 'home' }], ['neues-tab', { screen: 'game', game: { id: 'malen', title: 'Malbuch', emoji: '🎨', level: 3, free: true, pic: 'Eule' } }]]) {
+        await Sync.pb.collection('devices').create({ owner: Sync.ownerId, device: dev, name: 'Fire-Tablet', role: 'kid', platform: 'android', status: st });
+      }
+      await Live.pullDevices();
+      Live.devices['altes-tab'].updated = old;   // seit Tagen nicht mehr aktiv
+      show('parent');
+    }, u.email);
+    await P.page.waitForTimeout(600);
+    assert.match(await P.page.textContent('[data-dev="neues-tab"]'), /malt „Eule“/);
+    assert.equal(await P.page.locator('[data-dev="neues-tab"] [data-act="dev-del"]').count(), 0, 'aktives Gerät nicht löschbar');
+    await P.page.click('[data-dev="altes-tab"] [data-act="dev-del"]');
+    await P.page.waitForSelector('[data-dev="altes-tab"]', { state: 'detached', timeout: 5000 });
+    const left = await P.page.evaluate(async () => (await Sync.pb.collection('devices').getFullList()).map((r) => r.device).filter((d) => d !== device.id));
+    assert.deepEqual(left, ['neues-tab']);
+    assert.deepEqual(P.errors, []);
+  } finally { await P.browser.close(); }
+});

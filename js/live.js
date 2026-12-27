@@ -118,6 +118,14 @@ const Live = {
     this.merge(r);
   },
 
+  /** Altes Gerät aus der Liste nehmen (z. B. nach Neuinstallation). Nutzungszeit und Verlauf bleiben. */
+  async removeDevice(id) {
+    const d = this.devices[id]; if (!d || !this.pb) return;
+    if (d.rid) await this.pb.collection('devices').delete(d.rid).catch((e) => { if (e.status !== 404) throw e; });
+    delete this.devices[id];
+    if (settings.volume && settings.volume.dev && settings.volume.dev[id]) { delete settings.volume.dev[id]; saveSettings(); }
+  },
+
   /* ---------- Verlauf ---------- */
   saveWatch() { this.watch = this.watch.slice(-500); store.set('kk.watch', this.watch); },
 
@@ -245,7 +253,7 @@ const Live = {
             : '<button class="btn primary" data-act="remote-play">▶️ Weiter</button>'}</div>` : ''}`;
       } else if (st.screen === 'game' && st.game) {
         what = `<span class="live-video"><span class="hist-emoji">${esc(st.game.emoji || '🎮')}</span>
-          <span><b>${esc(st.game.title)}</b><small>${st.game.level ? 'spielt Level ' + st.game.level : 'wählt ein Level'}</small></span></span>`;
+          <span><b>${esc(st.game.title)}</b><small>${st.game.free ? (st.game.pic ? 'malt „' + esc(st.game.pic) + '“' : 'sucht ein Bild aus') : st.game.level ? 'spielt Level ' + st.game.level : 'wählt ein Level'}</small></span></span>`;
       } else {
         what = { games: '🎮 Spiele-Übersicht', home: '🏠 Startseite – sucht ein Video aus', tasks: '⭐ Aufgaben', album: '📒 Sticker-Album', bedtime: '😴 Schlafenszeit-Bildschirm', parent: '🔓 Elternbereich ist offen', setup: 'Einrichtung', account: 'Kontoeinstellungen' }[st.screen] || '–';
       }
@@ -276,6 +284,7 @@ const Live = {
             : `<button class="btn" data-act="call-watch" ${online ? '' : 'disabled'}>📹 Kamera ansehen</button>
                <button class="btn" data-act="call-talk" ${online ? '' : 'disabled'}>🎙️ Sprechen</button>`}
           ${st.call && !inCall ? '<small class="muted">gerade mit einem anderen Gerät verbunden</small>' : ''}
+          ${!online && !inCall ? '<button class="btn ghost" data-act="dev-del">🗑️ Gerät entfernen</button>' : ''}
         </div>
       </div>`;
     }).join('');

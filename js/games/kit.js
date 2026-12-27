@@ -679,7 +679,10 @@ const GameKit = {
   logEnd() { if (this.entry && window.Live) { Live.saveWatch(); Live.pushWatch(); } this.entry = null; },
   status() {
     if (screen !== 'game' || !this.current) return null;
-    return { id: this.current.id, title: this.current.title, emoji: this.current.emoji, level: this.mode === 'play' ? this.level + 1 : 0 };
+    const g = this.current, playing = this.mode === 'play';
+    const st = { id: g.id, title: g.title, emoji: g.emoji, level: playing ? this.level + 1 : 0 };
+    if (g.renderPicker) { st.free = true; st.pic = playing && g.worlds[this.level] ? g.worlds[this.level].name : ''; }
+    return st;
   },
 };
 window.GameKit = GameKit;

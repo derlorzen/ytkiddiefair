@@ -704,6 +704,13 @@ parentBody.addEventListener('click', async (e) => {
     }
     Volume.set(id, patch); return Live.renderPanel();
   }
+  if (act === 'dev-del') {
+    const id = b.closest('[data-dev]').dataset.dev;
+    if (!confirm(`„${Live.nameOf(id)}“ aus der Liste entfernen?\n\nNutzungszeit und Verlauf bleiben erhalten. Meldet sich das Gerät später wieder, erscheint es neu.`)) return;
+    b.disabled = true;
+    try { await Live.removeDevice(id); toast('Gerät entfernt'); } catch (err) { b.disabled = false; toast('Hat nicht geklappt: ' + err.message, 4000); }
+    return Live.renderPanel();
+  }
   if (act === 'rename-dev') {
     const id = b.closest('[data-dev]').dataset.dev;
     const name = prompt('Name für dieses Gerät (z. B. „iPad Kinderzimmer“):', Live.nameOf(id));
