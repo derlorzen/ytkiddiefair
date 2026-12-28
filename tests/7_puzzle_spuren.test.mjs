@@ -78,12 +78,19 @@ for (const vp of [{ width: 1100, height: 800, name: 'tablet', n: 24 }, { width: 
     const { browser, page, errors } = await openApp({ viewport: vp, settings: FREE });
     try {
       await page.evaluate(() => { Speech.say = () => {}; GameKit.openGame('puzzle'); });
-      await page.waitForSelector('.pz-empty');   // noch nichts gemalt
+      await page.waitForSelector('.pz-card');   // noch nichts gemalt: trotzdem alle Bilder zur Auswahl
+      assert.equal(await page.locator('.pz-card').count(), 18); assert.equal(await page.locator('.pz-card.mine').count(), 0);
+      await page.waitForFunction(() => document.querySelectorAll('.pz-card canvas').length === 18, null, { timeout: 20000 });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/puzzle-pick-${vp.name}.png`, fullPage: true });
+      // ein nicht ausgemaltes Bild lässt sich puzzeln
+      await page.locator('.pz-card').nth(5).click(); await page.click('[data-n="6"]');
+      assert.equal(await page.locator('.pz-piece').count(), 6);
       await paint(page);
       await page.evaluate(() => GameKit.openGame('puzzle'));
-      await page.waitForSelector('.pz-card');
-      assert.equal(await page.locator('.pz-card').count(), 1, 'nur das wirklich bemalte Bild');
-      await page.click('.pz-card');
+      await page.waitForSelector('.pz-card.mine');
+      assert.equal(await page.locator('.pz-card.mine').count(), 1, 'nur das wirklich bemalte Bild ist markiert');
+      assert.ok(await page.$eval('.pz-card', (x) => x.classList.contains('mine')), 'steht vorne');
+      await page.click('.pz-card.mine'); await page.waitForSelector('.pz-size');
       assert.deepEqual(await page.$$eval('.pz-size', (b) => b.map((x) => Number(x.dataset.n))), [6, 9, 12, 16, 20, 24]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/puzzle-size-${vp.name}.png` });
       await page.click(`[data-n="${vp.n}"]`); await page.waitForTimeout(400);

@@ -1,4 +1,5 @@
-/* Kinderkino – Puzzle aus den eigenen, im Malbuch ausgemalten Bildern (6 bis 24 Teile).
+/* Kinderkino – Puzzle aus den Malbuch-Bildern (6 bis 24 Teile). Freie Auswahl: selbst ausgemalte Bilder zuerst,
+ * alle anderen (eigene Motive und hochgeladene Vorlagen) werden automatisch eingefärbt.
  * Ziehen oder antippen: Teil antippen, dann den Platz antippen (geht auch mit der Fernbedienung).
  * Falsch abgelegte Teile wandern zurück, nichts geht verloren. */
 'use strict';
@@ -7,60 +8,101 @@
   const SIZES = [6, 9, 12, 16, 20, 24];
   const GRID = { 6: [3, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4], 20: [5, 4], 24: [6, 4] };   // lange × kurze Seite
 
-  /* ---------- Bilder: nur wirklich ausgemalte ---------- */
-  /** Farben + Linien zu einem Bild zusammensetzen. null, wenn nichts gemalt wurde. */
-  async function compose(p) {
-    const { DB, S, loadImg, srcOf } = MalBilder;
-    const blob = await DB.get(p.id); if (!blob) return null;
+  /* ---------- Bilder: alle aus dem Malbuch, ausgemalte zuerst ---------- */
+  /** Gespeicherte Farben eines Bildes; null, wenn nichts gemalt wurde (nur geöffnete Bilder sind ganz weiß). */
+  async function paintedImg(p) {
+    const blob = await MalBilder.DB.get(p.id); if (!blob) return null;
     const url = URL.createObjectURL(blob);
     try {
-      const col = await loadImg(url);
-      const t = document.createElement('canvas'); t.width = t.height = 80; const tg = t.getContext('2d', { willReadFrequently: true });
-      tg.fillStyle = '#fff'; tg.fillRect(0, 0, 80, 80); tg.drawImage(col, 0, 0, 80, 80);
-      const q = tg.getImageData(0, 0, 80, 80).data; let painted = 0;
-      for (let j = 0; j < q.length; j += 4) if (Math.min(q[j], q[j + 1], q[j + 2]) < 235) painted++;
-      if (painted < 25) return null;
-      const line = await loadImg(await srcOf(p));
-      const k = Math.min(S / line.width, S / line.height), w = Math.round(line.width * k), h = Math.round(line.height * k);
-      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true });
-      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(col, -Math.round((S - w) / 2), -Math.round((S - h) / 2), S, S);
-      // Weiß gebliebenes Papier bekommt einen zarten Verlauf, sonst sähen viele Teile gleich aus
-      const im = g.getImageData(0, 0, w, h), d = im.data;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const j = (y * w + x) * 4; if (d[j] < 250 || d[j + 1] < 250 || d[j + 2] < 250) continue;
-        const u = x / w, v = y / h; d[j] = 255 - 60 * v; d[j + 1] = 246 - 34 * u; d[j + 2] = 205 + 48 * v * (1 - u) + 40 * u;
-      }
-      g.putImageData(im, 0, 0);
-      g.globalCompositeOperation = 'multiply'; g.drawImage(line, 0, 0, w, h);
-      return cv;
+      const col = await MalBilder.loadImg(url);
+      const t = document.createElement('canvas'); t.width = t.height = 80; const g = t.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 80, 80); g.drawImage(col, 0, 0, 80, 80);
+      const q = g.getImageData(0, 0, 80, 80).data; let n = 0;
+      for (let j = 0; j < q.length; j += 4) if (Math.min(q[j], q[j + 1], q[j + 2]) < 235) n++;
+      return n < 25 ? null : col;
     } finally { URL.revokeObjectURL(url); }
   }
-  async function painted() {
-    const out = [];
-    for (const p of MalBilder.pictures()) { try { const cv = await compose(p); if (cv) out.push({ id: p.id, name: p.name, emoji: p.emoji, cv }); } catch { /* Bild fehlt gerade (offline) */ } }
-    return out;
+
+  const PAL = ['#ffb74d', '#4fc3f7', '#f06292', '#aed581', '#ffd54f', '#9575cd', '#ef5350', '#4db6ac', '#a1887f'].map((c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)));
+  /** Noch nicht ausgemalte Bilder automatisch einfärben: jede geschlossene Fläche bekommt eine Farbe (immer dieselbe).
+   *  Was oben an den Rand stößt, bleibt weiß (Himmel, Papierrand), was nur unten anstößt, wird Wiese. */
+  function autoColor(line, w, h) {
+    const k = 400 / Math.max(w, h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), N = W * H;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(line, 0, 0, W, H);
+    const im = g.getImageData(0, 0, W, H), d = im.data; const own = new Int32Array(N);   // 0 = offen, -1 = Linie, sonst Nummer der Fläche
+    for (let j = 0; j < N; j++) if (0.3 * d[j * 4] + 0.59 * d[j * 4 + 1] + 0.11 * d[j * 4 + 2] < 170) own[j] = -1;
+    const cols = [null]; const stack = new Int32Array(N); let next = 0;
+    for (let s0 = 0; s0 < N; s0++) {
+      if (own[s0]) continue;
+      const id = cols.length; let n = 0, sp = 0, top = false, bottom = false; stack[sp++] = s0; own[s0] = id;
+      while (sp) {
+        const j = stack[--sp], x = j % W; n++; if (j < W) top = true; if (j >= N - W) bottom = true;
+        if (x && !own[j - 1]) { own[j - 1] = id; stack[sp++] = j - 1; }
+        if (x < W - 1 && !own[j + 1]) { own[j + 1] = id; stack[sp++] = j + 1; }
+        if (j >= W && !own[j - W]) { own[j - W] = id; stack[sp++] = j - W; }
+        if (j < N - W && !own[j + W]) { own[j + W] = id; stack[sp++] = j + W; }
+      }
+      cols.push(top || n < 60 ? null : bottom ? [156, 204, 101] : PAL[next++ % PAL.length]);
+    }
+    for (let it = 0; it < 3; it++) {   // unter die Linien wachsen, damit keine weißen Ränder bleiben
+      const add = [];
+      for (let j = W; j < N - W; j++) if (own[j] < 0) { const o = Math.max(own[j - 1], own[j + 1], own[j - W], own[j + W]); if (o > 0) add.push(j, o); }
+      for (let q = 0; q < add.length; q += 2) own[add[q]] = add[q + 1];
+    }
+    for (let j = 0; j < N; j++) { const c = (own[j] > 0 && cols[own[j]]) || [255, 255, 255]; d[j * 4] = c[0]; d[j * 4 + 1] = c[1]; d[j * 4 + 2] = c[2]; d[j * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); return cv;
   }
 
+  /** Farben + Linien zu einem Bild zusammensetzen. */
+  async function compose(p) {
+    const { S, loadImg, srcOf } = MalBilder;
+    const col = await paintedImg(p).catch(() => null), line = await loadImg(await srcOf(p));
+    const k = Math.min(S / line.width, S / line.height), w = Math.round(line.width * k), h = Math.round(line.height * k);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    if (col) g.drawImage(col, -Math.round((S - w) / 2), -Math.round((S - h) / 2), S, S); else g.drawImage(autoColor(line, w, h), 0, 0, w, h);
+    // Weiß gebliebenes Papier bekommt einen zarten Verlauf, sonst sähen viele Teile gleich aus
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const j = (y * w + x) * 4; if (d[j] < 250 || d[j + 1] < 250 || d[j + 2] < 250) continue;
+      const u = x / w, v = y / h; d[j] = 255 - 60 * v; d[j + 1] = 246 - 34 * u; d[j + 2] = 205 + 48 * v * (1 - u) + 40 * u;
+    }
+    g.putImageData(im, 0, 0);
+    g.globalCompositeOperation = 'multiply'; g.drawImage(line, 0, 0, w, h);
+    return cv;
+  }
+
+  /* ---------- Bildauswahl ---------- */
   let list = [], loadNo = 0;
-  function renderPicker(stage) {
+  const autoThumbs = new Map();   // Bild-ID → kleine Vorschau (nur automatisch gefärbte, die ändern sich nicht)
+  async function renderPicker(stage) {
     const g = GameKit.current, no = ++loadNo;
+    const stale = () => no !== loadNo || GameKit.current !== g || GameKit.mode !== 'select' || screen !== 'game';
     stage.className = 'game-stage select mal-pick';
     if (!stage.querySelector('.pz-pick')) stage.innerHTML = '<div class="pz-pick"><p class="pz-load">🧩</p></div>';
-    painted().then((l) => {
-      if (no !== loadNo || GameKit.current !== g || GameKit.mode !== 'select' || screen !== 'game') return;
-      list = l;
-      if (!l.length) {
-        stage.innerHTML = '<div class="pz-pick pz-empty"><div>🎨 ➡️ 🧩</div><p>Mal zuerst ein Bild im Malbuch aus. Dann wird daraus ein Puzzle.</p><button class="btn big primary" data-pz="malen">🎨 Zum Malbuch</button></div>';
-        stage.querySelector('[data-pz]').onclick = () => { sfx('click'); GameKit.openGame('malen'); };
-        if ((settings.gamesOff || []).includes('malen')) stage.querySelector('[data-pz]').hidden = true;
-        say('Mal zuerst ein Bild im Malbuch aus. Dann wird daraus ein Puzzle.'); return;
+    const mine = [], rest = [];
+    for (const p of MalBilder.pictures()) (await paintedImg(p).catch(() => null) ? mine : rest).push(p);
+    if (stale()) return;
+    list = [...mine, ...rest];
+    g.worlds = list.map((p) => ({ name: p.name, emoji: p.emoji, levels: 1 }));
+    stage.innerHTML = `<div class="pz-pick mal-grid">${list.map((p, k) => `<button class="mal-card pz-card ${k < mine.length ? 'mine' : ''}" data-lvl="${k}" aria-label="${esc(p.name)}"><span class="mal-thumb"></span>${k < mine.length ? '<span class="pz-own">🖌️</span>' : ''}<b>${p.emoji} ${esc(p.name)}</b></button>`).join('')}</div>`;
+    const cards = [...stage.querySelectorAll('.pz-card')];
+    if (document.documentElement.classList.contains('tv')) cards[0].focus();
+    // Vorschauen nacheinander, damit die Auswahl auch auf langsamen Tablets sofort bedienbar ist
+    for (let k = 0; k < list.length; k++) {
+      let c = k >= mine.length && autoThumbs.get(list[k].id);
+      if (!c) {
+        try {
+          const big = await compose(list[k]); const s = 300 / Math.max(big.width, big.height);
+          c = document.createElement('canvas'); c.width = Math.round(big.width * s); c.height = Math.round(big.height * s); c.getContext('2d').drawImage(big, 0, 0, c.width, c.height);
+          if (k >= mine.length) autoThumbs.set(list[k].id, c);
+        } catch { if (stale()) return; cards[k].hidden = true; continue; }   // Bild gerade nicht ladbar (offline)
+        await new Promise((ok) => setTimeout(ok, 0));
       }
-      g.worlds = l.map((p) => ({ name: p.name, emoji: p.emoji, levels: 1 }));
-      stage.innerHTML = `<div class="pz-pick mal-grid">${l.map((p, k) => `<button class="mal-card pz-card" data-lvl="${k}" aria-label="${esc(p.name)}"><span class="mal-thumb"></span><b>${p.emoji} ${esc(p.name)}</b></button>`).join('')}</div>`;
-      stage.querySelectorAll('.pz-card .mal-thumb').forEach((el, k) => { const c = document.createElement('canvas'); const s = 300 / Math.max(l[k].cv.width, l[k].cv.height); c.width = l[k].cv.width * s; c.height = l[k].cv.height * s; c.getContext('2d').drawImage(l[k].cv, 0, 0, c.width, c.height); el.appendChild(c); });
-      const first = stage.querySelector('.mal-card');
-      if (first && document.documentElement.classList.contains('tv')) first.focus();
-    });
+      if (stale()) return;
+      cards[k].querySelector('.mal-thumb').appendChild(c);
+    }
   }
 
   /* ---------- Puzzleteile ---------- */
@@ -77,11 +119,10 @@
   }
 
   function play(stage, i, api) {
-    const pic = list[i];
-    if (!pic) { stage.innerHTML = '<p class="pz-load">🧩</p>'; const t = setTimeout(() => api.exit(), 50); return { destroy() { clearTimeout(t); } }; }
+    const p0 = list[i] || MalBilder.pictures()[i]; const pic = { cv: null };
+    stage.innerHTML = '<p class="pz-load">🧩</p>';
     let dead = false, ro = null, repeatText = 'Wie viele Teile soll dein Puzzle haben?', timers = [];
-    const wide = pic.cv.width >= pic.cv.height;
-    const dims = (n) => (wide ? GRID[n] : [GRID[n][1], GRID[n][0]]);
+    const dims = (n) => (pic.cv.width >= pic.cv.height ? GRID[n] : [GRID[n][1], GRID[n][0]]);
 
     function choose() {
       const last = store.get('kk.pzSize', 6);
@@ -212,7 +253,7 @@
       if (document.documentElement.classList.contains('tv')) order[0].el.focus();
     }
 
-    choose();
+    compose(p0).then((cv) => { if (!dead) { pic.cv = cv; choose(); } }).catch(() => { if (!dead) { toast('Das Bild lässt sich gerade nicht laden.'); api.exit(); } });
     return { destroy() { dead = true; if (ro) ro.disconnect(); timers.forEach(clearTimeout); }, repeat() { api.say(repeatText); } };
   }
 
@@ -223,8 +264,8 @@
 
   GameKit.register({
     id: 'puzzle', title: 'Mein Puzzle', emoji: '🧩', color: '#26a69a', endless: true, noStars: true, cover,
-    short: 'Deine ausgemalten Bilder werden zum Puzzle.',
-    about: 'Aus deinen ausgemalten Bildern wird ein Puzzle.',
+    short: 'Such dir ein Bild aus und puzzle es.',
+    about: 'Such dir ein Bild aus und puzzle es. Deine selbst ausgemalten Bilder sind auch dabei.',
     chooseSay: 'Tippe auf ein Bild.',
     doing: 'puzzelt', choosing: 'sucht ein Puzzle aus',
     worlds: [{ name: 'Puzzle', emoji: '🧩', levels: 1 }],

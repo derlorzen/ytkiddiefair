@@ -83,6 +83,14 @@ test('Malbuch: Eltern laden ein eigenes Ausmalbild hoch, Kind malt es aus', asyn
     assert.deepEqual([w1, h1, name], [h0, w0, 'Kreis'], 'gedreht');
     // Kind: eigenes Bild steht vorne in der Auswahl
     await page.evaluate(() => { device.role = 'kid'; saveDevice(); show('games'); });
+    // Puzzle: das hochgeladene, noch nicht ausgemalte Bild ist wählbar und wird automatisch eingefärbt
+    await page.evaluate(() => GameKit.openGame('puzzle'));
+    const pz = page.locator('.pz-card', { hasText: 'Kreis' }); await pz.locator('canvas').waitFor();
+    const [mid, corner] = await pz.locator('canvas').evaluate((c) => [[c.width / 2, c.height / 2], [6, 6]].map(([x, y]) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3)));
+    assert.ok(Math.min(...mid) < 170, 'Kreis hat eine Farbe: ' + mid); assert.ok(Math.min(...corner) > 190, 'Hintergrund bleibt hell: ' + corner);
+    if (process.env.KK_SHOTS) await page.screenshot({ path: `${process.env.KK_SHOTS}/puzzle-upload.png` });
+    await pz.click(); await page.click('[data-n="6"]'); assert.equal(await page.locator('.pz-piece').count(), 6);
+    await page.evaluate(() => show('games'));
     await page.click('[data-game="malen"]');
     const first = page.locator('.mal-card').first();
     assert.match(await first.textContent(), /Kreis/);

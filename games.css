@@ -668,8 +668,6 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
 
 /* ---------- Puzzle ---------- */
 .pz-load { font-size: 72px; text-align: center; animation: kk-pulse 1s infinite alternate; }
-.pz-empty { text-align: center; padding: 40px 16px; font-size: 22px; }
-.pz-empty > div { font-size: 64px; }
 .pz-card .mal-thumb { display: grid; place-items: center; }
 .pz-card canvas { max-width: 100%; max-height: 100%; }
 .pz-sizes { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 230px)); gap: 18px; justify-content: center; align-content: safe center; padding: 6px; }
@@ -702,3 +700,7 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
   .pz-size { flex-direction: row; justify-content: center; padding: 8px 12px; }
   .pz-mini { width: 92px; max-height: 104px; }
 }
+.pz-card { position: relative; }
+.pz-card[hidden] { display: none; }
+.pz-card.mine { border-color: #26a69a; box-shadow: 0 5px 0 #17736a, var(--shadow); }
+.pz-own { position: absolute; top: 2px; right: 4px; font-size: 28px; }
