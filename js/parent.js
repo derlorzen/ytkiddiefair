@@ -540,7 +540,7 @@ function gamesPanelHtml(s) {
     <p class="hint">Spiele zum Knobeln, Programmieren, Lesen und Rechnen – Fortschritt gibt es nur durchs Können, und nach einer Weile schlägt das Spiel eine Pause vor.
       Spiele haben ein eigenes Zeitkonto (Reiter ⏱️ Zeit &amp; Aufgaben).</p>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gamesEnabled" ${s.gamesEnabled !== false ? 'checked' : ''}> Spiele-Bereich anzeigen</label></div>
-    <div class="row"><label class="switch"><input type="checkbox" data-set="learnGamesFree" ${s.learnGamesFree ? 'checked' : ''}> Lernspiele (Buchstaben, Zahlen, Robo) zählen nicht zur Zeit</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-set="learnGamesFree" ${s.learnGamesFree ? 'checked' : ''}> Lernspiele (Buchstaben, Zahlen, Nachspuren, Robo) zählen nicht zur Zeit</label></div>
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameSpeech" ${s.gameSpeech !== false ? 'checked' : ''}> Aufgaben vorlesen</label></div>
     ${Sync.tts ? `<div class="row"><label>Stimme</label>
       <select class="field" style="width:auto" data-set="voice">

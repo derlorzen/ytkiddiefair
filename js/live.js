@@ -253,7 +253,7 @@ const Live = {
             : '<button class="btn primary" data-act="remote-play">▶️ Weiter</button>'}</div>` : ''}`;
       } else if (st.screen === 'game' && st.game) {
         what = `<span class="live-video"><span class="hist-emoji">${esc(st.game.emoji || '🎮')}</span>
-          <span><b>${esc(st.game.title)}</b><small>${st.game.free ? (st.game.pic ? 'malt „' + esc(st.game.pic) + '“' : 'sucht ein Bild aus') : st.game.level ? 'spielt Level ' + st.game.level : 'wählt ein Level'}</small></span></span>`;
+          <span><b>${esc(st.game.title)}</b><small>${st.game.free ? (st.game.pic ? esc(st.game.doing || 'malt') + ' „' + esc(st.game.pic) + '“' : esc(st.game.choosing || 'sucht ein Bild aus')) : st.game.level ? 'spielt Level ' + st.game.level : 'wählt ein Level'}</small></span></span>`;
       } else {
         what = { games: '🎮 Spiele-Übersicht', home: '🏠 Startseite – sucht ein Video aus', tasks: '⭐ Aufgaben', album: '📒 Sticker-Album', bedtime: '😴 Schlafenszeit-Bildschirm', parent: '🔓 Elternbereich ist offen', setup: 'Einrichtung', account: 'Kontoeinstellungen' }[st.screen] || '–';
       }

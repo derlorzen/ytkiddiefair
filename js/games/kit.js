@@ -681,7 +681,7 @@ const GameKit = {
     if (screen !== 'game' || !this.current) return null;
     const g = this.current, playing = this.mode === 'play';
     const st = { id: g.id, title: g.title, emoji: g.emoji, level: playing ? this.level + 1 : 0 };
-    if (g.renderPicker) { st.free = true; st.pic = playing && g.worlds[this.level] ? g.worlds[this.level].name : ''; }
+    if (g.renderPicker) { st.free = true; st.doing = g.doing || 'malt'; st.choosing = g.choosing || 'sucht ein Bild aus'; st.pic = playing && g.worlds[this.level] ? g.worlds[this.level].name : ''; }
     return st;
   },
 };

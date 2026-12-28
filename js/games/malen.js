@@ -48,6 +48,8 @@
   async function srcOf(p) { return p.src || (p.clip ? Clips.blobUrl(p.clip) : ''); }
   const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Bild lädt nicht')); i.src = src; });
 
+  window.MalBilder = { DB, S, pictures, srcOf, loadImg };   // für das Puzzle
+
   /* ---------- Bildauswahl ---------- */
   let list = [];
   function renderPicker(stage, start) {
