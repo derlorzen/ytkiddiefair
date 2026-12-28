@@ -9,6 +9,7 @@ for (const vp of [{ width: 1100, height: 800, name: 'tablet' }, { width: 390, he
     const { browser, page, errors } = await openApp({ viewport: vp, settings: { gameMinutesWeekday: 60, gameMinutesWeekend: 60 } });
     try {
       await page.evaluate(() => { Speech.say = () => {}; GameKit.openGame('robo'); });
+      if (vp.name === 'quer') await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });   // andere Schrift als auf dem Entwicklungsrechner
       for (const lv of [0, 11, 23, 35, 47, 59]) {
         await page.evaluate((l) => GameKit.startLevel(l), lv); await page.waitForTimeout(250);
         const r = await page.evaluate((l) => {

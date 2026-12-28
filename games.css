@@ -735,3 +735,8 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
   .robo-board { --cell: min(150px, calc((55vw - 60px) / var(--w)), calc((100vh - 230px) / var(--h))) !important; }
   @media (max-aspect-ratio: 1/1) { .robo-board { --cell: min(150px, calc((100vw - 92px) / var(--w)), calc((100vh - 560px) / var(--h))) !important; } }
 }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .robo.has-fn { --key: 44px; --chip: 34px; }
+  .robo-prog .rp-label { font-size: 13px; line-height: 15px; max-height: 45px; overflow: hidden; }
+  .robo-prog .rp-label .rp-bot { display: none; }
+}
