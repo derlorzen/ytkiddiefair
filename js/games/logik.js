@@ -121,7 +121,7 @@
     };
     if (!pz) { stage.innerHTML = '<p class="hint">Rätsel konnte nicht erzeugt werden.</p>'; return {}; }
 
-    stage.innerHTML = `<div class="logik">
+    stage.innerHTML = `<div class="logik" style="--n:${n}">
       <div class="lg-clues">${pz.clues.map((c, k) => `<button class="lg-clue" data-c="${k}"><span class="lg-ear">🔊</span>${pict(c)}</button>`).join('')}</div>
       <div class="lg-street"><span class="lg-left">👈<small>links</small></span>
         ${Array.from({ length: n }, (_, k) => `<button class="lg-house" data-h="${k}" style="--hc:${HOUSE_COL[k]}"><span class="lg-roof">${k + 1}</span><span class="lg-slot"></span></button>`).join('')}</div>
@@ -181,7 +181,16 @@
       : 'Neuer Fall! ';
     api.say(how + allClues);
     api.setHint('🔊 Hinweis antippen = vorlesen · Tier antippen, dann Haus');
-    return { destroy() { done = true; }, repeat() { api.say(allClues); } };
+    // Viele Hinweise auf kleinem Bildschirm: Pinnwand (notfalls auch Häuser) so weit verkleinern, bis „Fertig“ zu sehen ist
+    const clues = stage.querySelector('.lg-clues'), street = stage.querySelector('.lg-street'), last = stage.querySelector('.lg-actions');
+    const fit = () => {
+      for (const [el, min] of [[clues, 0.68], [street, 0.75]]) {
+        let z = 1; el.style.zoom = z; if (el === clues) street.style.zoom = 1;
+        while (z > min && last.getBoundingClientRect().bottom > innerHeight - 18) { z -= 0.04; el.style.zoom = z; }
+      }
+    };
+    const ro = new ResizeObserver(fit); ro.observe(stage);
+    return { destroy() { done = true; ro.disconnect(); }, repeat() { api.say(allClues); } };
   }
 
   GameKit.register({

@@ -100,11 +100,11 @@
         <div class="arcade-over" hidden><div><h2></h2><p class="k-over-text"></p><div class="k-over-stars"></div><p class="k-rec"></p>
           <div class="row"><button class="btn big primary" data-k="again">↻ Nochmal</button><button class="btn big" data-k="done">✔ Fertig</button></div></div></div></div>
       <div class="arcade-pad">
-        <button data-p="rot" aria-label="Drehen">⟳</button>
-        <button data-p="left" aria-label="Links">◀</button>
-        <button data-p="right" aria-label="Rechts">▶</button>
-        <button data-p="down" aria-label="Runter">▼</button>
-        <button data-p="drop" aria-label="Fallen lassen">⤓</button>
+        <button data-p="rot" aria-label="Drehen">${PADI.rot}</button>
+        <button data-p="left" aria-label="Links">${PADI.left}</button>
+        <button data-p="right" aria-label="Rechts">${PADI.right}</button>
+        <button data-p="down" aria-label="Runter">${PADI.down}</button>
+        <button data-p="drop" aria-label="Fallen lassen">${PADI.drop}</button>
       </div></div>`;
     const root = stage.querySelector('.arcade');
     const cv = stage.querySelector('.k-board'); const g = cv.getContext('2d');

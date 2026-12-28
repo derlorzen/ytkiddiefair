@@ -742,10 +742,21 @@ window.renderGame = () => GameKit.render();
  *     oder [{ say, html?, custom(box, ctx) }]  – ctx: ok(), fail(), say()
  * Sterne: 0 Fehler = 3, bis 2 Fehler = 2, sonst 1.
  * ================================================================ */
+/** Weiße Pfeil-Symbole für Steuerknöpfe. */
+const PADI = (() => {
+  const ic = (x) => `<svg class="padi" viewBox="0 0 48 48" aria-hidden="true">${x}</svg>`;
+  const tri = (d) => ic(`<path transform="rotate(${d} 24 24)" d="M24 11 L39 33 H9 Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>`);
+  return { up: tri(0), right: tri(90), down: tri(180), left: tri(270),
+    jump: ic('<path d="M24 5 L41 23 H31 V35 H17 V23 H7 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M12 43 H36" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'),
+    drop: ic('<path d="M24 34 L41 17 H31 V5 H17 V17 H7 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M9 43 H39" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'),
+    rot: ic('<path d="M38 24 A14 14 0 1 1 32 12.500" fill="none" stroke="#fff" stroke-width="6.500" stroke-linecap="round"/><path d="M27 3 L42 13 L27 21 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>') };
+})();
 const PRAISE = ['Richtig!', 'Super!', 'Genau!', 'Toll!', 'Prima!', 'Klasse!', 'Stimmt!'];
 function runQuiz(stage, api, tasks) {
   let i = 0, errors = 0, wrongThis = false, cleanup = null, timer = null, dead = false;
-  stage.innerHTML = '<div class="quiz"><div class="g-progress"></div><div class="quiz-box"></div></div>';
+  stage.innerHTML = `<div class="quiz"><div class="g-progress"></div><div class="quiz-frame"><div class="quiz-host">${ani((GameKit.current && GameKit.current.host) || '🦉')}</div><div class="quiz-box"></div></div></div>`;
+  const host = stage.querySelector('.quiz-host');
+  const react = (c) => { host.classList.remove('yay', 'oops'); void host.offsetWidth; host.classList.add(c); };
   const prog = stage.querySelector('.g-progress'); const box = stage.querySelector('.quiz-box');
   const marks = [];
   const drawProg = () => { prog.innerHTML = tasks.map((_, k) => `<i class="${marks[k] || ''} ${k === i ? 'now' : ''}"></i>`).join(''); };
@@ -761,7 +772,7 @@ function runQuiz(stage, api, tasks) {
     if (t.custom) {
       cleanup = t.custom(box, {
         ok: () => good(),
-        fail: () => { if (!wrongThis) { errors++; wrongThis = true; if (api.track) api.track('errors', 1); } sfx('bad'); },
+        fail: () => { react('oops'); if (!wrongThis) { errors++; wrongThis = true; if (api.track) api.track('errors', 1); } sfx('bad'); },
         say: api.say,
       }) || null;
     } else {
@@ -773,7 +784,7 @@ function runQuiz(stage, api, tasks) {
         const c = t.choices[Number(b.dataset.k)];
         if (String(c.value) === String(t.answer)) { b.classList.add('right'); ch.querySelectorAll('button').forEach((x) => (x.disabled = true)); good(); }
         else {
-          b.classList.add('wrong'); b.disabled = true; sfx('bad');
+          b.classList.add('wrong'); b.disabled = true; sfx('bad'); react('oops');
           if (!wrongThis) { errors++; wrongThis = true; if (api.track) api.track('errors', 1); }
           api.say(pick(['Hmm, nochmal.', 'Fast! Versuch es nochmal.', 'Noch nicht. Schau genau hin.']));
         }
@@ -783,7 +794,7 @@ function runQuiz(stage, api, tasks) {
     if (t.say) api.say(t.say);
   }
   function good() {
-    marks[i] = wrongThis ? 'miss' : 'ok'; sfx('good');
+    marks[i] = wrongThis ? 'miss' : 'ok'; sfx('good'); react('yay');
     api.say(pick(PRAISE));
     i++; drawProg();
     timer = setTimeout(next, 1100);

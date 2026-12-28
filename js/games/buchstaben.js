@@ -79,7 +79,11 @@
     };
   }
   function taskTrace(L) {
-    return { say: `Fahre das ${L} mit dem Finger nach.`, custom: (box, ctx) => traceUI(box, L, ctx) };
+    return { say: `Fahre das ${L} mit dem Finger nach.`, custom: (box, ctx) => {
+      box.classList.add('has-trace');
+      const T = Spuren.trace(box, [{ p: Spuren.LETTERS[L], color: '#a66cff', label: L }], { label: `Buchstabe ${L}`, say: ctx.say, sfx, onDone: () => ctx.ok() });
+      return () => { T.destroy(); box.classList.remove('has-trace'); };
+    } };
   }
   function taskAnlaut(L, set) {
     const pool = ANLAUT[L] || []; if (!pool.length) return taskFind(L, set);
@@ -173,66 +177,9 @@
     return Array.from({ length: 8 }, (_, k) => (k % 2 ? taskBuild(words[k], set, 1 + Math.min(3, p.hard)) : taskRead(words[k], set)));
   }
 
-  /* ---------- Nachspuren ---------- */
-  function traceUI(box, L, ctx) {
-    box.innerHTML = `<div class="trace-wrap"><canvas class="trace" width="600" height="600"></canvas>
-      <div class="row trace-row"><button class="btn big" data-t="clear">🧽 Nochmal</button><button class="btn big primary" data-t="done">✔ Fertig</button></div></div>`;
-    const cv = box.querySelector('canvas'); const g = cv.getContext('2d');
-    const S = 600, FONT = `900 ${S * 0.78}px "Nunito", "Arial Rounded MT Bold", "Segoe UI", Arial, sans-serif`;
-    const ink = document.createElement('canvas'); ink.width = ink.height = S; const ig = ink.getContext('2d');
-    // Masken: Buchstabe selbst und erlaubter Bereich (etwas breiter)
-    const mask = document.createElement('canvas'); mask.width = mask.height = S; const mg = mask.getContext('2d');
-    const zone = document.createElement('canvas'); zone.width = zone.height = S; const zg = zone.getContext('2d');
-    const drawLetter = (c, fill, stroke, lw) => {
-      c.font = FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-      if (fill) { c.fillStyle = fill; c.fillText(L, S / 2, S * 0.54); }
-      if (stroke) { c.lineWidth = lw; c.lineJoin = 'round'; c.strokeStyle = stroke; c.strokeText(L, S / 2, S * 0.54); }
-    };
-    drawLetter(mg, '#000');
-    drawLetter(zg, '#000', '#000', 70);
-    const paint = () => {
-      g.clearRect(0, 0, S, S);
-      g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
-      drawLetter(g, '#e9e1f5', '#d4c6ea', 6);
-      g.drawImage(ink, 0, 0);
-    };
-    paint();
-    let drawing = false, last = null;
-    const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * S / r.width, (e.clientY - r.top) * S / r.height]; };
-    const down = (e) => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); stroke(last); e.preventDefault(); };
-    const move = (e) => { if (!drawing) return; const p = pos(e); stroke(p); last = p; e.preventDefault(); };
-    const up = () => { drawing = false; last = null; };
-    function stroke(p) {
-      ig.strokeStyle = '#ff7a59'; ig.lineWidth = 46; ig.lineCap = 'round'; ig.lineJoin = 'round';
-      ig.beginPath(); ig.moveTo(...(last || p)); ig.lineTo(...p); ig.stroke();
-      paint();
-    }
-    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    box.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-t]'); if (!b) return;
-      if (b.dataset.t === 'clear') { ig.clearRect(0, 0, S, S); paint(); return; }
-      const m = mg.getImageData(0, 0, S, S).data, z = zg.getImageData(0, 0, S, S).data, d = ig.getImageData(0, 0, S, S).data;
-      let letterPx = 0, covered = 0, inkPx = 0, outside = 0;
-      for (let k = 3; k < m.length; k += 4 * 3) {
-        const inLetter = m[k] > 100, inZone = z[k] > 100, inked = d[k] > 100;
-        if (inLetter) { letterPx++; if (inked) covered++; }
-        if (inked) { inkPx++; if (!inZone) outside++; }
-      }
-      const cov = covered / Math.max(1, letterPx), out = outside / Math.max(1, inkPx);
-      if (cov >= 0.55 && out <= 0.3) { ctx.ok(); }
-      else {
-        ctx.fail();
-        ctx.say(cov < 0.55 ? `Fahre das ganze ${L} nach. Da fehlt noch etwas.` : 'Bleib ein bisschen näher am Buchstaben.');
-        ig.clearRect(0, 0, S, S); paint();
-      }
-    });
-    return () => { cv.replaceWith(cv.cloneNode(false)); };
-  }
-
   /* ---------- Anmeldung ---------- */
   GameKit.register({
-    id: 'buchstaben', title: 'Buchstabenland', emoji: '🔤', color: '#a66cff', learning: true,
+    id: 'buchstaben', host: '🐼', title: 'Buchstabenland', emoji: '🔤', color: '#a66cff', learning: true,
     short: 'Buchstaben, nachspuren, Wörter legen und lesen',
     about: 'Lerne alle Buchstaben kennen, fahre sie nach und lege erste Wörter.',
     worlds: [

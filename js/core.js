@@ -93,6 +93,7 @@ const DEFAULTS = {
   tasks: DEFAULT_TASKS,
   gamesEnabled: true,   // Spiele-Bereich anzeigen
   gamesOff: [],         // einzelne Spiele ausgeblendet
+  traceWords: [],       // eigene Wörter fürs Nachspuren (höchstens 6 Buchstaben)
   learnGamesFree: false, // Lernspiele zählen nicht zur Bildschirmzeit
   gameSpeech: true,     // Sprachausgabe in Spielen
   gameMusic: true,      // leise Hintergrundmusik in Bruno, Klotzkiste und Ruhe-Ecke

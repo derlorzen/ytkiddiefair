@@ -181,8 +181,8 @@
       <div class="arcade-main"><canvas></canvas>
         <div class="bruno-load"><div><span class="bl-spin">🧭</span><p>Bruno packt seinen Rucksack …</p></div></div>
         <div class="arcade-over" hidden><div><h2>GAME OVER</h2><p></p><button class="btn big primary" data-b="again">↻ Nochmal</button></div></div></div>
-      <div class="bruno-pad"><div><button data-p="left" aria-label="Links">◀</button><button data-p="right" aria-label="Rechts">▶</button></div>
-        <div><button data-p="jump" aria-label="Springen">⤒</button></div></div></div>`;
+      <div class="bruno-pad"><div><button data-p="left" aria-label="Links">${PADI.left}</button><button data-p="right" aria-label="Rechts">${PADI.right}</button></div>
+        <div><button data-p="jump" aria-label="Springen">${PADI.jump}</button></div></div></div>`;
     const cv = stage.querySelector('canvas');
     const over = stage.querySelector('.arcade-over'), loadEl = stage.querySelector('.bruno-load');
     const hudL = stage.querySelector('.b-lives'), hudM = stage.querySelector('.b-meat'), hudC = stage.querySelector('.b-cp');

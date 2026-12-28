@@ -553,7 +553,8 @@ function gamesPanelHtml(s) {
     <h2>Welche Spiele?</h2>
     <p class="hint">Ausgeschaltete Spiele sieht dein Kind nicht.</p>
     <div class="game-list">${rows}</div>
-  </section>`;
+  </section>
+  ${Spuren.html()}`;
 }
 
 const parentBody = $('#parent-body');
@@ -600,7 +601,7 @@ parentBody.addEventListener('change', (e) => {
   }
 });
 
-parentBody.addEventListener('keydown', (e) => { if (e.target.id === 'add-src' && e.key === 'Enter') addSource(); });
+parentBody.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if (e.target.id === 'add-src') addSource(); if (e.target.id === 'tw-new') Spuren.add(); });
 
 parentBody.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -660,6 +661,8 @@ parentBody.addEventListener('click', async (e) => {
   }
   if (act === 'rec') return Recorder.open(b.dataset.cat);
   if (act === 'clip-play') { const c = Clips.list.find((x) => x.id === b.closest('[data-clip]').dataset.clip); if (c) Clips.show(c, () => {}); return; }
+  if (act === 'tw-add') return Spuren.add();
+  if (act === 'tw-del') return Spuren.del(b.dataset.w);
   if (act === 'mal-del') return MalParent.del(b.closest('[data-clip]').dataset.clip);
   if (act === 'mal-rot') return MalParent.rotate(b.closest('[data-clip]').dataset.clip, b);
   if (act === 'clip-del') {

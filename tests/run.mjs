@@ -11,7 +11,8 @@ import { mockGoogle } from './mock-google.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
-const APP_PORT = 8765, PB_PORT = 8091, G_PORT = 8099;
+const OFF = Number(process.env.KK_PORT_OFFSET || 0);   // damit zwei Läufe nebeneinander gehen
+const APP_PORT = 8765 + OFF, PB_PORT = 8091 + OFF, G_PORT = 8099 + OFF;
 
 // ---------- PocketBase besorgen ----------
 function pocketbase() {

@@ -31,6 +31,15 @@
       <div class="eule-start merk-start"><button class="btn big primary">▶ Los geht's</button></div>
     </div>`;
     const trainEl = stage.querySelector('.merk-train'), tunnel = stage.querySelector('.merk-tunnel'), rail = stage.querySelector('.merk-rail');
+    const scene = stage.querySelector('.merk-scene');
+    /** Zug und Tunnel so groß wie möglich, aber immer ganz im Bild. */
+    function fit() {
+      const w = scene.clientWidth, h = scene.clientHeight, wag = trainEl.querySelectorAll('.wagon').length; if (!w || !h) return;
+      const tz = Math.max(0.6, Math.min(2.2, h * 0.8 / 150, w * 0.42 / 260));
+      scene.style.setProperty('--tz', tz); scene.style.setProperty('--cut', 151 * tz + 'px');
+      scene.style.setProperty('--z', Math.min(1.9, (w - 24) / (112 + wag * 92), h * 0.6 / 100, tz * 1.05));
+    }
+    const ro = new ResizeObserver(fit); ro.observe(scene);
     const setTunnel = (on) => { tunnel.classList.toggle('on', on); rail.classList.toggle('cut', on); };
     const qEl = stage.querySelector('.merk-q'), poolEl = stage.querySelector('.merk-pool'), prog = stage.querySelector('.g-progress');
     const startEl = stage.querySelector('.merk-start');
@@ -58,7 +67,7 @@
       drawProg(); phase = 'show'; poolEl.innerHTML = ''; qEl.textContent = '';
       const type = typeOf();
       const train = shuffle(ANIMALS).slice(0, n);
-      trainEl.innerHTML = wagons(train, { empty: true });
+      trainEl.innerHTML = wagons(train, { empty: true }); fit();
       trainEl.classList.remove('drive', 'gone'); void trainEl.offsetWidth; trainEl.classList.add('drive');
       setTunnel(false);
       if (round === 0 || first) say(round === 0 ? 'Schau genau!' : '');
@@ -77,7 +86,7 @@
       phase = 'ask';
       setTunnel(false); trainEl.classList.remove('gone');
       if (type === 'fwd' || type === 'back') {
-        trainEl.innerHTML = wagons(train, { empty: true });
+        trainEl.innerHTML = wagons(train, { empty: true }); fit();
         const extra = shuffle(ANIMALS.filter((a) => !train.includes(a))).slice(0, Math.min(3, 1 + Math.floor(n / 2)));
         const opts = shuffle([...train, ...extra]);
         const want = type === 'back' ? [...train].reverse() : train;
@@ -95,24 +104,24 @@
             if (pos === want.length) result(true, type);
           } else {
             b.classList.add('wrong'); phase = 'reveal';
-            trainEl.innerHTML = wagons(train); result(false, type);
+            trainEl.innerHTML = wagons(train); fit(); result(false, type);
           }
         };
       } else if (type === 'missing') {
         const gone = pick(train); const rest = train.filter((a) => a !== gone);
-        trainEl.innerHTML = wagons(rest);
+        trainEl.innerHTML = wagons(rest); fit();
         const opts = shuffle([gone, ...shuffle(ANIMALS.filter((a) => !train.includes(a))).slice(0, 2), ...shuffle(rest).slice(0, 1)]);
         say('Ein Tier ist ausgestiegen. Wer fehlt?');
         qEl.innerHTML = '🚪 ❓';
-        choose(opts, gone, () => { trainEl.innerHTML = wagons(train); }, type);
+        choose(opts, gone, () => { trainEl.innerHTML = wagons(train); fit(); }, type);
       } else {
         const k = rnd(train.length); const target = train[k];
-        trainEl.innerHTML = wagons(train, { hide: true });
+        trainEl.innerHTML = wagons(train, { hide: true }); fit();
         trainEl.querySelector(`[data-k="${k}"]`).classList.add('ask');
         const opts = shuffle([target, ...shuffle(train.filter((a) => a !== target)).slice(0, 2), ...shuffle(ANIMALS.filter((a) => !train.includes(a))).slice(0, 1)]);
         say(`Welches Tier saß im ${COLORS[k % COLORS.length][1]} Wagen?`);
         qEl.innerHTML = `<span class="wagon mini" style="--wc:${COLORS[k % COLORS.length][0]}"><b>❓</b></span>`;
-        choose(opts, target, () => { trainEl.innerHTML = wagons(train); }, type);
+        choose(opts, target, () => { trainEl.innerHTML = wagons(train); fit(); }, type);
       }
     }
     function choose(opts, right, reveal, type) {
@@ -158,7 +167,7 @@
     drawProg();
     setTimeout(() => startEl.querySelector('button').focus(), 50);
     return {
-      destroy() { dead = true; timers.forEach(clearTimeout); },
+      destroy() { dead = true; ro.disconnect(); timers.forEach(clearTimeout); },
       repeat() { api.say(phase === 'idle' ? intro : lastSay || INTRO[L.type]); },
     };
   }

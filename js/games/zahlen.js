@@ -178,7 +178,7 @@
   ];
 
   GameKit.register({
-    id: 'zahlen', title: 'Zahlenzauber', emoji: '🔢', color: '#ff9f43', learning: true,
+    id: 'zahlen', host: '🦒', title: 'Zahlenzauber', emoji: '🔢', color: '#ff9f43', learning: true,
     short: 'Zählen, rechnen bis 20 und knobeln',
     about: 'Zähle, rechne und knoble. Jede Aufgabe wird vorgelesen.',
     worlds: [
