@@ -8,9 +8,23 @@
 (() => {
   const DIRS = { U: [0, -1], R: [1, 0], D: [0, 1], L: [-1, 0] };
   const DIR_ORDER = ['U', 'R', 'D', 'L'];
-  const ICON = { U: '⬆️', D: '⬇️', L: '⬅️', R: '➡️', F: '⏫', TL: '↩️', TR: '↪️', FN: '⭐' };
+  const ic = (inner) => `<svg class="ri" viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
+  const arrow = (deg) => ic(`<path transform="rotate(${deg} 24 24)" d="M24 6 L41 24 H31 V41 H17 V24 H7 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`);
+  const turn = (flip) => ic(`<g ${flip ? 'transform="matrix(-1 0 0 1 48 0)"' : ''} fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path d="M37 41 V27 C37 13 17 13 15 25" stroke-width="7"/><path d="M6 21 L15 32 L25 22 Z" fill="#fff" stroke-width="4"/></g>`);
+  const ICON = { U: arrow(0), D: arrow(180), L: arrow(270), R: arrow(90), F: arrow(0), TL: turn(false), TR: turn(true),
+    FN: ic('<path d="M24 5 L29.6 17.4 L43 19 L33 28.2 L35.8 41.5 L24 34.8 L12.2 41.5 L15 28.2 L5 19 L18.4 17.4 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>'),
+    LOOP: ic('<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 23 C9 11 27 7 36 16"/><path d="M39 25 C39 37 21 41 12 32"/><path d="M37 6 V17 H26"/><path d="M11 42 V31 H22"/></g>') };
+  // Eigene kleine Landschaftsbilder (Boden bei y = 92)
+  const sprite = (inner) => `<svg class="rt-sp" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="90" rx="33" ry="6" fill="#2f5d24" opacity=".28"/>${inner}</svg>`;
+  const BLOCKS = [
+    sprite('<rect x="43" y="62" width="14" height="28" rx="5" fill="#9a6238"/><path d="M50 62 V90 H57 V62Z" fill="#7d4c29"/><circle cx="50" cy="36" r="27" fill="#3f9d4b"/><circle cx="29" cy="50" r="17" fill="#3f9d4b"/><circle cx="71" cy="50" r="17" fill="#358a41"/><circle cx="43" cy="29" r="14" fill="#62bd62"/><g fill="#f4574d"><circle cx="35" cy="48" r="5"/><circle cx="62" cy="34" r="5"/><circle cx="66" cy="55" r="5"/></g>'),
+    sprite('<path d="M15 88 C11 66 24 45 43 43 C61 36 85 54 86 86 C80 93 22 94 15 88Z" fill="#8e98a8"/><path d="M24 74 C25 60 35 51 46 51 C53 51 52 58 45 61 C36 64 31 69 30 75 C29 80 24 80 24 74Z" fill="#bcc5d1"/><path d="M62 90 C76 84 76 66 69 55 C83 62 88 76 86 86 C80 91 70 91 62 90Z" fill="#747e8f"/><path d="M52 90 C49 82 41 82 38 88Z" fill="#6fbf58"/>'),
+    sprite('<circle cx="29" cy="70" r="20" fill="#2f8f57"/><circle cx="71" cy="70" r="20" fill="#28804c"/><circle cx="50" cy="59" r="25" fill="#38a166"/><circle cx="42" cy="51" r="11" fill="#5cc084"/><g fill="#ff8fc0"><circle cx="30" cy="66" r="6"/><circle cx="62" cy="56" r="6"/><circle cx="70" cy="77" r="6"/><circle cx="46" cy="76" r="6"/></g><g fill="#ffe27a"><circle cx="30" cy="66" r="2.4"/><circle cx="62" cy="56" r="2.4"/><circle cx="70" cy="77" r="2.4"/><circle cx="46" cy="76" r="2.4"/></g>'),
+  ];
+  const WATER = '<svg class="rt-sp" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#c9f1ff" stroke-width="5" stroke-linecap="round" opacity=".85"><path d="M18 27 q8 -8 16 0 t16 0"/><path d="M54 78 q8 -8 16 0 t16 0"/></g><path d="M36 58 L58 46 A19 13 0 1 1 36 58Z" fill="#5cbf62"/><circle cx="47" cy="59" r="6" fill="#ff9fc9"/><circle cx="47" cy="59" r="2.6" fill="#ffe27a"/></svg>';
+  const FLAG = '<svg class="rt-sp" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="78" rx="38" ry="15" fill="#fff" opacity=".9"/><ellipse cx="50" cy="78" rx="28" ry="10.500" fill="#ff7a59"/><ellipse cx="50" cy="78" rx="16" ry="6" fill="#fff"/><rect x="46" y="8" width="7" height="71" rx="3.500" fill="#f7f3ea" stroke="#c7bca8" stroke-width="1.500"/><g class="rf-cloth"><path d="M53 12 C66 4 76 20 93 12 V43 C76 51 66 35 53 43Z" fill="#ef4444"/><path d="M53 12 C66 4 76 20 93 12 V20 C76 28 66 12 53 20Z" fill="#ff7b74"/><path d="M72 20 l2.900 6 6.500 .8 -4.800 4.500 1.300 6.500 -5.900 -3.200 -5.900 3.200 1.300 -6.500 -4.800 -4.500 6.500 -.8Z" fill="#fff"/></g><circle cx="49.500" cy="8" r="5.500" fill="#ffd23f"/></svg>';
   const RA = 'assets/games/robo/';
-  const GEMS = ['gemBlue', 'gemRed', 'gemGreen', 'gemYellow'];
+  const GEMS = ['gemBlue', 'gemRed', 'gemYellow'];   // Grün ginge auf dem Gras unter
   // Blickrichtung 0 hoch, 1 rechts, 2 runter, 3 links → Bild
   const FACE = ['back', 'side', 'idle', 'side'];
   const SAY = { U: 'hoch', D: 'runter', L: 'links', R: 'rechts', F: 'vorwärts', TL: 'links drehen', TR: 'rechts drehen', FN: 'Zauberspruch' };
@@ -202,19 +216,21 @@
     const state = { main: [], fn: [], target: 'main', loopOpen: null, running: false, timer: null };
 
     stage.innerHTML = `
-      <div class="robo">
+      <div class="robo ${L.fn ? 'has-fn' : ''}">
         <div class="robo-board-wrap"><div class="robo-board" style="--w:${map.W};--h:${map.H}"></div></div>
         <div class="robo-side">
           ${L.fn ? `<div class="robo-prog fnrow" data-target="fn"><div class="rp-label">⭐ Zauberspruch <small class="rp-slots" data-s="fn"></small></div><div class="rp-chips" data-chips="fn"></div></div>` : ''}
-          <div class="robo-prog" data-target="main"><div class="rp-label">🤖 Programm <small class="rp-slots" data-s="main"></small></div><div class="rp-chips" data-chips="main"></div></div>
-          <div class="robo-palette">
-            ${(rel ? ['F', 'TL', 'TR'] : ['U', 'L', 'R', 'D']).map((c) => `<button class="rcmd" data-cmd="${c}" aria-label="${SAY[c]}">${ICON[c]}${rel ? `<small>${{ F: 'vor', TL: 'drehen', TR: 'drehen' }[c]}</small>` : ''}</button>`).join('')}
-            ${L.loops ? '<button class="rcmd loop" data-cmd="LOOP" aria-label="Wiederholen">🔁<small>Schleife</small></button>' : ''}
-            ${L.fn ? '<button class="rcmd fn" data-cmd="FN" aria-label="Zauberspruch">⭐<small>Zauber</small></button>' : ''}
-          </div>
-          <div class="robo-run">
-            <button class="btn big primary" data-act="run">▶️ Los!</button>
-            <button class="btn big" data-act="clear" aria-label="Alles löschen">🗑️</button>
+          <div class="robo-prog" data-target="main"><div class="rp-label"><img class="rp-bot" src="${RA}robot_idle.webp" alt=""> Programm <small class="rp-slots" data-s="main"></small></div><div class="rp-chips" data-chips="main"></div></div>
+          <div class="robo-ctrl">
+            <div class="robo-palette">
+              ${(rel ? ['F', 'TL', 'TR'] : ['U', 'L', 'D', 'R']).map((c) => `<button class="rcmd c-${c}" data-cmd="${c}" aria-label="${SAY[c]}">${ICON[c]}</button>`).join('')}
+              ${L.loops ? `<button class="rcmd c-LOOP" data-cmd="LOOP" aria-label="Wiederholen">${ICON.LOOP}</button>` : ''}
+              ${L.fn ? `<button class="rcmd c-FN" data-cmd="FN" aria-label="Zauberspruch">${ICON.FN}</button>` : ''}
+            </div>
+            <div class="robo-run">
+              <button class="robo-go" data-act="run" aria-label="Los"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 9 L39 24 L15 39 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg><b>Los!</b></button>
+              <button class="robo-clear" data-act="clear" aria-label="Alles löschen">🗑️</button>
+            </div>
           </div>
         </div>
       </div>`;
@@ -226,11 +242,11 @@
       const c = map.grid[y][x];
       const img = (n, cls = '') => `<img class="rt-img ${cls}" src="${RA}${n}.webp" alt="" draggable="false">`;
       const d = el('div', 'rt ' + ({ '#': 'rock', '~': 'water', F: 'flag', G: 'gem' }[c] || '') + ((x + y) % 2 ? ' alt' : ''),
-        ({ '#': img((x + y) % 3 ? 'rock' : 'bush'), '~': '', F: img('flag1', 'f1') + img('flag2', 'f2'), G: img(GEMS[(x * 3 + y) % GEMS.length], 'gemimg') }[c] || ''));
+        ({ '#': BLOCKS[(x * 5 + y * 3 + i) % BLOCKS.length], '~': WATER, F: FLAG, G: img(GEMS[(x * 3 + y) % GEMS.length], 'gemimg') }[c] || ''));
       d.style.gridColumn = x + 1; d.style.gridRow = y + 1;
       board.appendChild(d); tiles.push(d);
     }
-    const robot = el('div', 'robo-bot', `<img class="bot" src="${RA}robot_idle.webp" alt="Robo" draggable="false"><span class="bot-dir"></span>`);
+    const robot = el('div', 'robo-bot', `<span class="bot-dir"></span><span class="bot-sh"></span><img class="bot" src="${RA}robot_idle.webp" alt="Robo" draggable="false">`);
     const botImg = robot.querySelector('.bot');
     ['back', 'side', 'idle', 'walk0', 'walk1', 'cheer0', 'cheer1', 'hurt'].forEach((n) => { const im = new Image(); im.src = RA + 'robot_' + n + '.webp'; });
     let walkK = 0;
@@ -256,7 +272,7 @@
     function resetSim() {
       sim.x = map.start[0]; sim.y = map.start[1]; sim.d = L.dir0; sim.face = rel ? L.dir0 : 2; walkK = 0; sim.gems.clear();
       robot.classList.remove('cheer');
-      tiles.forEach((t) => t.classList.remove('taken', 'trail'));
+      tiles.forEach((t) => t.classList.remove('taken', 'trail')); tileAt(sim.x, sim.y).classList.add('trail');
       placeRobot(false);
     }
     resetSim();
@@ -267,12 +283,12 @@
       if (t.type === 'loop') {
         const open = state.loopOpen && state.loopOpen.t === t;
         return `<span class="rchip-loop ${open ? 'open' : ''}" data-path="${path}">
-          <button class="rchip lhead" data-path="${path}" data-loop="1">🔁 <b>${t.n}×</b></button>
+          <button class="rchip lhead" data-path="${path}" data-loop="1">${ICON.LOOP}<b>${t.n}×</b></button>
           ${t.body.map((b, j) => chipHtml(b, path + '.' + j)).join('')}
           ${open ? '<span class="rchip-ph">＋</span>' : ''}
           <button class="rchip lend" data-path="${path}" data-del="1" aria-label="Schleife löschen">✕</button></span>`;
       }
-      return `<button class="rchip" data-path="${path}" aria-label="${SAY[t.cmd]} löschen">${ICON[t.cmd]}</button>`;
+      return `<button class="rchip c-${t.cmd}" data-path="${path}" aria-label="${SAY[t.cmd]} löschen">${ICON[t.cmd]}</button>`;
     }
     function renderProg() {
       for (const target of L.fn ? ['fn', 'main'] : ['main']) {
@@ -280,6 +296,7 @@
         const l = list(target);
         box.innerHTML = l.map((t, j) => chipHtml(t, target + ':' + j)).join('') + (state.target === target && !state.loopOpen ? '<span class="rchip-ph">＋</span>' : '');
         stage.querySelector(`[data-target="${target}"]`).classList.toggle('active', state.target === target);
+        const ph = box.querySelector('.rchip-ph'); if (ph) box.scrollTop = Math.max(0, ph.offsetTop + ph.offsetHeight - box.clientHeight);
         const lim = target === 'fn' ? L.fnSlots : L.slots;
         const used = countTokens(l);
         const s = stage.querySelector(`[data-s="${target}"]`);
@@ -360,7 +377,7 @@
         const tgt = s.path[0] === 'fn' ? 'fn' : 'main';
         const rest = (tgt === 'fn' ? s.path.slice(1) : s.path).filter((x) => x !== 'b').join('.');
         const chip = stage.querySelector(`[data-chips="${tgt}"] [data-path="${tgt}:${rest}"]`);
-        if (chip) chip.classList.add('now');
+        if (chip) { chip.classList.add('now'); const bx = chip.closest('.rp-chips'); bx.scrollTop = chip.offsetTop - bx.clientHeight / 2 + chip.offsetHeight / 2; }
         let nx = sim.x, ny = sim.y;
         if (s.cmd === 'TL') { sim.d = (sim.d + 3) % 4; placeRobot(); sfx('step'); state.timer = setTimeout(tick, 380); return; }
         if (s.cmd === 'TR') { sim.d = (sim.d + 1) % 4; placeRobot(); sfx('step'); state.timer = setTimeout(tick, 380); return; }
@@ -372,10 +389,11 @@
           api.say(nx < 0 || ny < 0 || nx >= map.W || ny >= map.H ? 'Hoppla, da ist der Rand!' : 'Aua, da ist ein Hindernis!');
           return finish(false, true);
         }
-        tileAt(sim.x, sim.y).classList.add('trail');
+        tileAt(nx, ny).classList.add('trail');
         if (!rel) sim.face = DIR_ORDER.indexOf(dir);
         walkK++;
         sim.x = nx; sim.y = ny; placeRobot(); sfx('step');
+        botImg.classList.remove('hop'); void botImg.offsetWidth; botImg.classList.add('hop');
         if (map.grid[ny][nx] === 'G' && !sim.gems.has(nx + ',' + ny)) {
           sim.gems.add(nx + ',' + ny); tileAt(nx, ny).classList.add('taken'); sfx('gem');
           const r = tileAt(nx, ny).getBoundingClientRect(); setTimeout(() => Fx.burst(r.left + r.width / 2, r.top + r.height / 2, 10), 250);

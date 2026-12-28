@@ -63,7 +63,8 @@ for (let i = 0; i < 60; i++) {
 }
 
 // ---------- Tests ----------
-const files = readdirSync(here).filter((f) => f.endsWith('.test.mjs')).sort().map((f) => join(here, f));
+const files = readdirSync(here).filter((f) => f.endsWith('.test.mjs') && new RegExp(process.env.KK_FILES || '.').test(f)).sort()   // KK_FILES="^[1-5]" startet nur einen Teil
+ .map((f) => join(here, f));
 const t = spawn(process.execPath, ['--test', '--test-concurrency=1', ...process.argv.slice(2), ...files], {
   stdio: 'inherit',
   env: { ...process.env, KK_APP: `http://localhost:${APP_PORT}`, KK_PB: `http://127.0.0.1:${PB_PORT}` },

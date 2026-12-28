@@ -1,12 +1,12 @@
-/* Kinderkino – Puzzle aus den Malbuch-Bildern (6 bis 24 Teile). Freie Auswahl: selbst ausgemalte Bilder zuerst,
+/* Kinderkino – Puzzle aus den Malbuch-Bildern (6 bis 48 Teile). Freie Auswahl: selbst ausgemalte Bilder zuerst,
  * alle anderen (eigene Motive und hochgeladene Vorlagen) werden automatisch eingefärbt.
  * Ziehen oder antippen: Teil antippen, dann den Platz antippen (geht auch mit der Fernbedienung).
  * Falsch abgelegte Teile wandern zurück, nichts geht verloren. */
 'use strict';
 
 (() => {
-  const SIZES = [6, 9, 12, 16, 20, 24];
-  const GRID = { 6: [3, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4], 20: [5, 4], 24: [6, 4] };   // lange × kurze Seite
+  const SIZES = [6, 9, 12, 16, 20, 24, 30, 36, 42, 48];
+  const GRID = { 6: [3, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4], 20: [5, 4], 24: [6, 4], 30: [6, 5], 36: [6, 6], 42: [7, 6], 48: [8, 6] };   // lange × kurze Seite
 
   /* ---------- Bilder: alle aus dem Malbuch, ausgemalte zuerst ---------- */
   /** Gespeicherte Farben eines Bildes; null, wenn nichts gemalt wurde (nur geöffnete Bilder sind ganz weiß). */
@@ -231,7 +231,8 @@
         const { p, moved } = drag; drag = null; p.el.classList.remove('drag');
         if (!moved) { select(sel === p ? null : p); return; }
         const [hx, hy] = home(p);
-        if (Math.abs(p.x - hx) < cw * L.k * 0.45 && Math.abs(p.y - hy) < ch * L.k * 0.45) return place(p);
+        if (Math.abs(p.x - hx) < Math.max(20, cw * L.k * 0.45) && Math.abs(p.y - hy) < Math.max(20, ch * L.k * 0.45))   // kleine Teile: mindestens 20 px Spielraum
+          return place(p);
         const mx = p.x + p.el.offsetWidth / 2, my = p.y + p.el.offsetHeight / 2;
         if (mx > L.bx && mx < L.bx + W * L.k && my > L.by && my < L.by + H * L.k) miss(p); else back(p);
       });

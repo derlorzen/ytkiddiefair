@@ -73,7 +73,7 @@ async function paint(page) {
   await page.waitForTimeout(400);
 }
 
-for (const vp of [{ width: 1100, height: 800, name: 'tablet', n: 24 }, { width: 390, height: 844, name: 'handy', n: 24 }, { width: 844, height: 390, name: 'quer', n: 12 }]) {
+for (const vp of [{ width: 1100, height: 800, name: 'tablet', n: 48 }, { width: 390, height: 844, name: 'handy', n: 48 }, { width: 844, height: 390, name: 'quer', n: 12 }]) {
   test(`Puzzle (${vp.name}): ausgemaltes Bild mit ${vp.n} Teilen legen`, async () => {
     const { browser, page, errors } = await openApp({ viewport: vp, settings: FREE });
     try {
@@ -91,7 +91,7 @@ for (const vp of [{ width: 1100, height: 800, name: 'tablet', n: 24 }, { width: 
       assert.equal(await page.locator('.pz-card.mine').count(), 1, 'nur das wirklich bemalte Bild ist markiert');
       assert.ok(await page.$eval('.pz-card', (x) => x.classList.contains('mine')), 'steht vorne');
       await page.click('.pz-card.mine'); await page.waitForSelector('.pz-size');
-      assert.deepEqual(await page.$$eval('.pz-size', (b) => b.map((x) => Number(x.dataset.n))), [6, 9, 12, 16, 20, 24]);
+      assert.deepEqual(await page.$$eval('.pz-size', (b) => b.map((x) => Number(x.dataset.n))), [6, 9, 12, 16, 20, 24, 30, 36, 42, 48]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/puzzle-size-${vp.name}.png` });
       await page.click(`[data-n="${vp.n}"]`); await page.waitForTimeout(400);
       assert.equal(await page.locator('.pz-piece').count(), vp.n);
