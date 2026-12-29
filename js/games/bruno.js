@@ -519,7 +519,8 @@
         const w = Math.max(100, main.clientWidth), h = Math.max(100, main.clientHeight);
         cv.style.width = w + 'px'; cv.style.height = h + 'px';
         renderer.resize(w, h);
-        T = Math.max(8, Math.floor(h / Math.min(H, VIEW_ROWS))); viewW = w / T; viewH = h / T;
+        const rows = Math.max(6.5, Math.min(VIEW_ROWS, h / 44));   // flaches Bild (Handy quer): weniger Reihen, dafür große Figuren
+        T = Math.max(8, Math.floor(h / rows)); viewW = w / T; viewH = h / T;
         camY = Math.max(0, Math.min(H - viewH, camY)); world.scale.set(T);
         bg.width = w; bg.height = h; const bs = h / 768; bg.tileScale.set(bs);
       }
@@ -648,7 +649,7 @@
     return {
       destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true); if (R) { try { R.destroy(); } catch { /* egal */ } R = null; } },
       repeat() { api.say(intro); },
-      _state: () => ({ P, lives, got, meatTotal, state, cam, width, ready: !!R }),
+      _state: () => ({ T, viewW, viewH, camY, P, lives, got, meatTotal, state, cam, width, ready: !!R }),
       _die: () => die(),
       _input: input,
     };

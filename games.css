@@ -1107,3 +1107,15 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
 .isl-asker { height: 92px; } .isl-asker svg { height: 100%; } .isl-modal .quiz-box { box-shadow: none; border: 0; background: none; padding: 4px; } .isl-modal.ask .g-choice { min-width: 78px; }
 @media (max-width: 520px) { .isl-bar { gap: 7px; } .isl-b { min-width: 50px; height: 56px; padding: 0 5px; font-size: 26px; border-width: 3px; } .isl-b b { font-size: 21px; } .isl-card { padding: 12px; } }
 @media (prefers-reduced-motion: reduce) { .il-svg *, .isl-b.call { animation: none !important; } }
+
+/* Bruno auf dem Handy im Querformat: Spielfeld füllt die Fläche, Anzeige und Tasten liegen darüber */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  body:has(.bruno-wrap) #game-hint { display: none; }
+  .bruno-wrap { position: relative; }
+  .bruno-wrap .arcade-main { margin: 5px 0 9px; }
+  .bruno-hud { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 2px 14px; font-size: 18px; flex-wrap: nowrap; opacity: .92; pointer-events: none; }
+  .bruno-hud img { width: 21px; height: 21px; }
+  .bruno-pad { position: absolute; left: 12px; right: 12px; bottom: 20px; z-index: 3; pointer-events: none; }
+  .bruno-pad button { width: 76px; height: 66px; border-radius: 22px; opacity: .82; pointer-events: auto; }
+  .bruno-pad [data-p="jump"] { width: 92px; }
+}
