@@ -429,6 +429,7 @@ const GameKit = {
         if (!mine || (r.sec || 0) + (r.plays || 0) > (mine.sec || 0) + (mine.plays || 0)) { L[dev] = r; changed = true; }
       }
     }
+    const g = this.get(id); if (g && g.merge && g.merge(p, data)) changed = true;
     if (changed) store.set('kk.games', this.progress);
     return changed;
   },
@@ -439,6 +440,7 @@ const GameKit = {
     const out = { stars: p.stars || {}, log };
     if (p.bank) out.bank = p.bank;
     if (p.best) out.best = p.best;
+    const g = this.get(id); if (g && g.pack) Object.assign(out, g.pack(p));
     return out;
   },
 
@@ -499,8 +501,9 @@ const GameKit = {
       for (const g of this.games) {
         const r = rows.find((x) => x.game === g.id);
         const mine = this.dataOf(g.id);
-        if ((Object.keys(mine.stars).length || Object.keys(mine.log).length || mine.bank) && (!r || JSON.stringify(r.data) !== JSON.stringify(mine))) this.push(g.id);
+        if ((Object.keys(mine.stars).length || Object.keys(mine.log).length || mine.bank || mine.isle) && (!r || JSON.stringify(r.data) !== JSON.stringify(mine))) this.push(g.id);
       }
+      if (changed && this.mode === 'play' && this.inst && this.inst.redraw) this.inst.redraw();
       if (changed && (screen === 'games' || (screen === 'game' && this.mode === 'select'))) this.render();
     } catch (e) { console.warn('Spielstände', e); }
   },
@@ -508,6 +511,7 @@ const GameKit = {
     pb.collection('progress').subscribe('*', (e) => {
       if (e.action === 'delete') return;
       if (!this.mergeInto(e.record.game, e.record.data)) return;
+      if (this.mode === 'play' && this.inst && this.inst.redraw && this.current.id === e.record.game) this.inst.redraw();
       if (screen === 'games' || (screen === 'game' && this.mode === 'select')) this.render();
       else if (screen === 'parent' && window.renderInsights) renderInsights();
     }).catch(() => {});
@@ -528,6 +532,7 @@ const GameKit = {
     const g = this.get(id); if (!g || !this.mayPlay(g)) return;
     this.stopGame(); this.current = g; this.mode = 'select'; this.winsInRow = 0;
     show('game');
+    if (g.direct) return this.startLevel(0);   // ohne Auswahl, spricht selbst
     say(g.title + '. ' + g.about + (g.endless ? ' ' + (g.chooseSay || 'Such dir aus, womit du anfängst.') : ' Tippe auf ein gelbes Feld mit einer Zahl, dann geht es los.'));
   },
   render() {
@@ -540,9 +545,9 @@ const GameKit = {
     const list = this.enabledGames();
     $('#games-grid').innerHTML = list.map((g) => {
       const st = this.totalStars(g.id); const max = g.total * 3;
-      const starsHtml = g.noStars ? '' : g.endless ? starPile(this.bankTotal(g.id), { cls: 'sp-card' }) : `⭐ ${st} / ${max}`;
+      const starsHtml = g.badge ? g.badge() : g.noStars ? '' : g.endless ? starPile(this.bankTotal(g.id), { cls: 'sp-card' }) : `⭐ ${st} / ${max}`;
       const locked = !this.isFree(g) && gameRemainingSec() <= 0;
-      return `<button class="game-card ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
+      return `<button class="game-card ${g.hero ? 'hero' : ''} ${locked ? 'locked' : ''}" data-game="${g.id}" style="--gc:${g.color}">
         ${g.cover ? `<img class="gc-cover" src="${g.cover}" alt="" draggable="false">` : `<span class="gc-emoji">${g.emoji}</span>`}
         <b>${esc(g.title)}</b>
         <small>${esc(g.short)}</small>
@@ -604,7 +609,7 @@ const GameKit = {
     this.stopGame();
     this.level = i; this.mode = 'play';
     const { idx, world } = this.worldOf(g, i);
-    $('#game-title').textContent = g.endless ? `${g.emoji} ${world.name}` : `${g.emoji} Level ${i + 1}`;
+    $('#game-title').textContent = g.endless ? `${g.emoji} ${g.direct ? g.title : world.name}` : `${g.emoji} Level ${i + 1}`;
     $('#game-hint').hidden = true;
     const stage = $('#game-stage');
     stage.className = 'game-stage play g-' + g.id;
@@ -621,7 +626,7 @@ const GameKit = {
       best: (n) => this.setBest(g.id, i, n),
       bestOf: () => this.best(g.id, i),
       bankTotal: () => this.bankTotal(g.id),
-      roundOver: () => { if (SoftEnd.active('game')) setTimeout(() => { if (SoftEnd.active('game')) SoftEnd.finish('game'); }, 6500); },
+      roundOver: () => { if (window.Insel) Insel.round(g.id); if (SoftEnd.active('game')) setTimeout(() => { if (SoftEnd.active('game')) SoftEnd.finish('game'); }, 6500); },
     };
     api.track = (k, v) => this.track(k, v);
     const rec = this.statRec(g.id); rec.plays++; this.saveStatsSoon();
@@ -648,6 +653,7 @@ const GameKit = {
     this.setStars(g.id, i, stars);
     const rec = this.statRec(g.id); rec.wins++; rec.stars += stars; this.saveStatsSoon();
     this.winsInRow++;
+    if (window.Insel) Insel.round(g.id);
     Music.pause(); sfx('win');
     const last = i >= g.total - 1;
     const pause = this.winsInRow >= 3 && this.winsInRow % 3 === 0;
@@ -670,6 +676,7 @@ const GameKit = {
 
   back() {
     if (screen !== 'game') return goHome();
+    if (this.mode === 'play' && this.current.direct) return this.openHub();
     if (this.mode === 'play') { this.stopGame(); this.mode = 'select'; $('#game-win').hidden = true; this.renderSelect(); if (window.Live) Live.reportSoon(); return; }
     this.openHub();
   },
@@ -695,7 +702,7 @@ const GameKit = {
     if (screen !== 'game' || !this.current) return null;
     const g = this.current, playing = this.mode === 'play';
     const st = { id: g.id, title: g.title, emoji: g.emoji, level: playing ? this.level + 1 : 0 };
-    if (g.renderPicker) { st.free = true; st.doing = g.doing || 'malt'; st.choosing = g.choosing || 'sucht ein Bild aus'; st.pic = playing && g.worlds[this.level] ? g.worlds[this.level].name : ''; }
+    if (g.renderPicker || g.direct) { st.free = true; st.doing = g.doing || 'malt'; st.choosing = g.choosing || 'sucht ein Bild aus'; st.pic = playing && g.worlds[this.level] ? g.worlds[this.level].name : ''; }
     return st;
   },
 };

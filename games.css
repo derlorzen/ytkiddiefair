@@ -1073,3 +1073,37 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
   .g-gefuehle .quiz-box .g-choice { width: 42%; } .g-waage .wg { padding-bottom: 38px; margin-top: 6px; }
   .g-waage .wg-row { gap: 4px; margin-bottom: 4px; }
 }
+
+/* ---------- Dino-Insel ---------- */
+.game-card.hero { grid-column: 1 / -1; } .game-card.hero .gc-cover { height: 128px; }
+.game-stage.play.g-insel { padding: 0; border-radius: 24px; overflow: hidden; background: #5fc3e8; }
+.isl { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; } .isl-view { position: absolute; inset: 0; } .il-svg { width: 100%; height: 100%; display: block; }
+.il-act { cursor: pointer; outline: 0; } .il-act:focus-visible { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px #ffe14d); } .il-svg.deko .il-act { pointer-events: none; }
+.il-act.dim { opacity: .4; } .il-act.call > *, .il-act.ready > * { animation: il-call 1.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; } @keyframes il-call { 50% { transform: scale(1.07); } }
+.il-act.hop > * { animation: il-hop .5s 2; } @keyframes il-hop { 40% { transform: translateY(-22px); } }
+.il-spin { animation: il-spin 14s linear infinite; } .il-spin.slow { animation-duration: 40s; } @keyframes il-spin { to { transform: rotate(360deg); } }
+.il-swing { animation: il-swing 2.6s ease-in-out infinite; } @keyframes il-swing { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } } .il-tip { animation: il-tip 3s ease-in-out infinite; } @keyframes il-tip { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+.il-float { animation: il-float 4s ease-in-out infinite; } @keyframes il-float { 50% { transform: translateY(-9px); } } .il-hop { animation: il-float 1s ease-in-out infinite; } .il-sway { animation: il-sway 4s ease-in-out infinite; } @keyframes il-sway { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+.il-walk { animation: il-walk 9s ease-in-out infinite; } @keyframes il-walk { 0%, 100% { transform: translateX(-16px); } 50% { transform: translateX(16px); } } .il-bob, .il-egg { animation: il-egg 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 90%; } @keyframes il-egg { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+.il-hammer { animation: il-egg .7s ease-in-out infinite; transform-box: fill-box; transform-origin: 80% 80%; }
+.nacht .il-lamp { filter: drop-shadow(0 0 8px #ffe14d); }
+.il-fall text { animation: il-fall 12s linear infinite; } @keyframes il-fall { to { transform: translate(60px, var(--h)) rotate(200deg); } } .il-fall.sommer text { animation-name: il-fly; animation-timing-function: ease-in-out; } @keyframes il-fly { 25% { transform: translate(60px, -40px); } 50% { transform: translate(120px, 20px); } 75% { transform: translate(40px, 50px); } }
+.il-deco { pointer-events: none; } .deko .il-deco { pointer-events: auto; cursor: grab; touch-action: none; outline: 0; } .il-deco.sel { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px #ff8a00); } .deko { touch-action: none; }
+.isl-bar { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; display: flex; gap: 10px; }
+.isl-b { position: relative; min-width: 62px; height: 62px; padding: 0 12px; border-radius: 22px; background: #fffaf0; border: 4px solid #fff; box-shadow: 0 5px 0 rgba(20, 50, 80, .28); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 30px; } .isl-b b { font-size: 26px; }
+.isl-b.on { background: #ffd23f; } .isl-b.off { opacity: .55; } .isl-b.call { background: #fff0b0; animation: il-call 1.3s ease-in-out infinite; }
+.isl:has(.isl-tray:not([hidden])) .isl-bar { display: none; }
+.isl-tray { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 22px; background: rgba(255, 250, 240, .95); box-shadow: 0 5px 0 rgba(20, 50, 80, .28); } .isl-tray[hidden] { display: none; }
+.isl-tray > div { display: flex; gap: 6px; overflow-x: auto; flex: 1; } .isl-tray button { flex: none; width: 58px; height: 58px; border-radius: 16px; background: #fff; font-size: 34px; } .isl-tray .isl-ok { background: #35b98a; color: #fff; } .isl-tray .isl-del { background: #ffe0dc; }
+.isl-modal { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: rgba(20, 30, 70, .5); } .isl-modal[hidden] { display: none; }
+.isl-card { position: relative; width: min(100%, 560px); max-height: 100%; overflow: auto; padding: 18px; border-radius: 30px; background: #fffaf0; border: 6px solid #fff; text-align: center; animation: kk-pop .25s; } .isl-modal.wide .isl-card { width: min(100%, 780px); } .isl-card h2 { margin: 4px 50px 12px; font-size: 28px; }
+.isl-x { position: absolute; right: 10px; top: 10px; width: 50px; height: 50px; border-radius: 50%; background: #f1e6d6; font-size: 24px; z-index: 1; } .isl-modal.must .isl-x { display: none; }
+.isl-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .isl-pick button { border-radius: 24px; background: #dff3d3; border: 5px solid #fff; box-shadow: 0 5px 0 #b9d8a6; padding: 6px; } .isl-pick button.on { border-color: #f58634; box-shadow: 0 5px 0 #b95f1b; } .isl-pick svg { width: 100%; height: clamp(110px, 22vh, 190px); display: block; }
+.isl-pick.eggs, .isl-pick.lands { grid-template-columns: repeat(3, 1fr); } .isl-pick.eggs button { background: #fff0cf; box-shadow: 0 5px 0 #e3cb95; font-size: clamp(56px, 14vmin, 96px); } .isl-pick.eggs span { display: inline-block; }
+.isl-find { font-size: 130px; line-height: 1.35; animation: kk-pop .5s; } .isl-find.t1, .isl-shelf .t1 { filter: drop-shadow(0 0 7px #ffc400); } .isl-find.t2, .isl-shelf .t2 { filter: drop-shadow(0 0 6px #ff6ad5) drop-shadow(0 0 8px #4dd2ff); }
+.isl-shelves { text-align: left; } .isl-shelves h3 { margin: 10px 4px 4px; font-size: 16px; } .isl-shelf { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 14px; background: #e9cfa5; border-bottom: 8px solid #b98549; } .isl-shelf > * { width: 48px; height: 48px; border-radius: 12px; background: #fff6e4; display: grid; place-items: center; font-size: 30px; padding: 0; } .isl-shelf i { opacity: .45; font-style: normal; font-size: 20px; }
+.isl-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; } .isl-map button, .isl-pick.lands button { position: relative; height: 122px; border-radius: 22px; background: var(--s); border: 5px solid #fff; box-shadow: 0 5px 0 rgba(20, 50, 80, .25); display: grid; place-items: center; overflow: hidden; }
+.isl-map .on { border-color: #ffd23f; } .isl-map i, .isl-pick.lands i { position: absolute; inset: 34% 10% 14%; border-radius: 50%; background: var(--l); box-shadow: 0 0 0 7px var(--d); } .isl-map span, .isl-pick.lands span { position: relative; font-size: 46px; } .isl-map small { position: absolute; right: 8px; top: 6px; background: #fff; border-radius: 10px; padding: 2px 8px; font-weight: 800; }
+.isl-asker { height: 92px; } .isl-asker svg { height: 100%; } .isl-modal .quiz-box { box-shadow: none; border: 0; background: none; padding: 4px; } .isl-modal.ask .g-choice { min-width: 78px; }
+@media (max-width: 520px) { .isl-bar { gap: 7px; } .isl-b { min-width: 50px; height: 56px; padding: 0 5px; font-size: 26px; border-width: 3px; } .isl-b b { font-size: 21px; } .isl-card { padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { .il-svg *, .isl-b.call { animation: none !important; } }

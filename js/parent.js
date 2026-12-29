@@ -501,7 +501,7 @@ async function renderInsights() {
   const gameRows = GameKit.games.map((g) => {
     const a = GameKit.agg(g.id, from, to), b = GameKit.agg(g.id, pFrom, pTo);
     if (!a.plays && !b.plays) return '';
-    const parts = [`${m(a.sec)} Min`, g.endless
+    const parts = [`${m(a.sec)} Min`, g.stats ? g.stats(a) : g.endless
       ? `${a.plays} ${a.plays === 1 ? 'Runde' : 'Runden'}, ${a.stars} Sterne gesammelt ${trendHtml(a.stars, b.plays ? b.stars : null)}`
       : `${a.wins} ${a.wins === 1 ? 'Level' : 'Level'} geschafft ${trendHtml(a.wins, b.plays ? b.wins : null)}`];
     if (a.m.tasks) {
@@ -529,7 +529,7 @@ function gamesPanelHtml(s) {
   const off = s.gamesOff || [];
   const rows = GameKit.games.map((g) => {
     const st = GameKit.stars(g.id); const done = Object.keys(st).length;
-    const prog = g.endless ? `endlos · ⭐ ${GameKit.bankTotal(g.id)} gesammelt` : `${done} / ${g.total} Level · ⭐ ${GameKit.totalStars(g.id)} / ${g.total * 3}`;
+    const prog = g.prog ? g.prog() : g.endless ? `endlos · ⭐ ${GameKit.bankTotal(g.id)} gesammelt` : `${done} / ${g.total} Level · ⭐ ${GameKit.totalStars(g.id)} / ${g.total * 3}`;
     return `<div class="game-row">
       <label class="switch"><input type="checkbox" data-act="toggle-game" data-game="${g.id}" ${off.includes(g.id) ? '' : 'checked'}>
         <span class="gr-emoji">${g.emoji}</span><span class="gr-info"><b>${esc(g.title)}</b><small>${g.learning ? '🧠 Lernspiel · ' : ''}${prog}</small></span></label>
