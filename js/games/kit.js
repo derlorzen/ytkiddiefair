@@ -25,8 +25,21 @@ const Speech = {
     if (this.useServer()) { this.server(text, rate, this.seq); return; }
     this.device(text, rate);
   },
+  /** Vorlesen und danach weitermachen. Wird inzwischen etwas anderes gesagt, entfällt cb. */
+  endAt: 0,
+  sayThen(text, cb) {
+    if (settings.gameSpeech === false) return cb();
+    this.endAt = Date.now() + this.guess(text, 0.92); this.say(text);
+    const seq = this.seq, max = Date.now() + 15000;
+    const t = setInterval(() => {
+      if (seq !== this.seq) return clearInterval(t);
+      if (Date.now() >= Math.min(this.endAt, max)) { clearInterval(t); cb(); }
+    }, 120);
+  },
+  guess: (text, rate) => 900 + text.length * 75 / rate,   // ungefähre Sprechdauer der Gerätestimme in ms
   device(text, rate) {
-    if (typeof Music !== 'undefined') Music.duck(900 + text.length * 75 / rate);
+    this.endAt = Date.now() + this.guess(text, rate);
+    if (typeof Music !== 'undefined') Music.duck(this.guess(text, rate));
     if (Native.available) {
       Native.call('speak', { text, rate }).catch(() => this.web(text, rate));
       return;
@@ -42,6 +55,7 @@ const Speech = {
   clean(text) { return String(text).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim(); },
   async server(text, rate, seq) {
     const t = this.clean(text); if (!t) return;
+    this.endAt = Infinity;                         // steht erst fest, wenn der Ton geladen ist
     const r = Math.round(rate * 20) / 20;
     const key = r + '|' + t;
     try {
@@ -61,7 +75,7 @@ const Speech = {
       const src = ctx.createBufferSource(); const g = ctx.createGain();
       g.gain.value = 1.0; src.buffer = buf; src.connect(g).connect(Sfx.out(ctx));
       if (typeof Music !== 'undefined') Music.duck(buf.duration * 1000 + 300);
-      src.start(); this.src = src;
+      src.start(); this.src = src; this.endAt = Date.now() + buf.duration * 1000 + 150;
       src.onended = () => { if (this.src === src) this.src = null; };
     } catch (err) {
       if (seq !== this.seq) return;

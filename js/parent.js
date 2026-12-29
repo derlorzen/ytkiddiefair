@@ -660,14 +660,16 @@ parentBody.addEventListener('click', async (e) => {
     return toast((await copyText(inviteText(familyInvite.code))) ? 'Einladung kopiert ✔ – jetzt in eine Nachricht einfügen' : 'Kopieren klappt hier nicht – bitte den Code abschreiben.', 4000);
   }
   if (act === 'rec') return Recorder.open(b.dataset.cat);
-  if (act === 'clip-play') { const c = Clips.list.find((x) => x.id === b.closest('[data-clip]').dataset.clip); if (c) Clips.show(c, () => {}); return; }
+  if (act === 'clip-texts') return ClipTexts.open(b.dataset.cat);
+  if (act === 'clip-play') { const d = b.closest('[data-clip]').dataset, c = ClipTexts.find(d.clip, d.cat); if (c) Clips.show(c, () => {}); return; }
   if (act === 'tw-add') return Spuren.add();
   if (act === 'tw-del') return Spuren.del(b.dataset.w);
   if (act === 'mal-del') return MalParent.del(b.closest('[data-clip]').dataset.clip);
   if (act === 'mal-rot') return MalParent.rotate(b.closest('[data-clip]').dataset.clip, b);
   if (act === 'clip-del') {
-    const id = b.closest('[data-clip]').dataset.clip;
-    if (!confirm('Diese Aufnahme löschen?')) return;
+    const { clip: id, cat } = b.closest('[data-clip]').dataset;
+    if (!confirm(id.startsWith('t:') ? 'Diesen Text löschen?' : 'Diese Aufnahme löschen?')) return;
+    if (id.startsWith('t:')) { Clips.setTexts(cat, Clips.texts(cat).filter((x) => x.id !== id).map((x) => x.text)); return renderClipsPanel(); }
     try { await Sync.pb.collection('clips').delete(id); await Clips.refresh(true); } catch { toast('Keine Verbindung zum Server'); }
     return renderClipsPanel();
   }

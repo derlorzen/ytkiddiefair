@@ -100,6 +100,7 @@ const DEFAULTS = {
   softEnd: true,        // sanftes Ende: Vorwarnung, laufendes Video/Runde darf zu Ende gehen
   warnMin: 5,           // Vorwarnung so viele Minuten vor Schluss (0 = aus)
   graceVideoMin: 5,     // Überzeit fürs laufende Video in Minuten (höchstens 5)
+  clipTexts: {},        // eigene Texte für die Vorlesestimme je Anlass: { praise: ['…'] }
   parentClips: true,    // Eltern-Clips im Spiel zeigen
 };
 

@@ -14,12 +14,12 @@ const SoftEnd = {
   /** Ansage: erst Eltern-Clip, sonst Stimme. Während einer Clip-Ansage pausiert das Video. */
   announce(cat, line, { kind } = {}) {
     const ytPause = kind === 'video' && typeof player !== 'undefined' && player && player.pauseVideo;
-    const hasClip = window.Clips && Clips.on && Clips.of(cat).length;
+    const hasClip = window.Clips && Clips.pool(cat).length;
     if (hasClip) {
       if (ytPause) { this._resume = true; try { player.pauseVideo(); } catch { /* egal */ } }
-      Clips.play(cat, { gap: 0, then: () => {
-        if (ytPause && this._resume && screen === 'player') { this._resume = false; try { player.playVideo(); } catch { /* egal */ } }
-      } });
+      const resume = () => { if (ytPause && this._resume && screen === 'player') { this._resume = false; try { player.playVideo(); } catch { /* egal */ } } };
+      if (ytPause) setTimeout(resume, 20_000);   // falls die Ansage unterbrochen wurde
+      Clips.play(cat, { gap: 0, then: resume });
     } else {
       if (ytPause && player.setVolume) {
         try { player.setVolume(25); setTimeout(() => { try { player.setVolume(100); } catch { /* egal */ } }, 4500); } catch { /* egal */ }
@@ -108,7 +108,7 @@ const SoftEnd = {
       + 'Toll gemacht! Wollen wir noch kurz in die Ruhe-Ecke? Dann tipp auf den Ballon.'
       + (canTasks ? ' Mit einer Aufgabe kannst du dir mehr Zeit verdienen.' : other ? (kind === 'video' ? ' Spielen kannst du aber noch.' : ' Videos kannst du aber noch schauen.') : '');
     const k = 'kk.clipDay.timeup';
-    if (window.Clips && Clips.on && Clips.of('timeup').length && store.get(k, '') !== todayKey()) {
+    if (window.Clips && Clips.pool('timeup').length && store.get(k, '') !== todayKey()) {
       store.set(k, todayKey());
       Clips.play('timeup', { gap: 0, then: () => { if ($('#bye')) Speech.say(line); } });
     } else Speech.say(line);
