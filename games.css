@@ -962,3 +962,34 @@ html.tv .g-choice:focus-visible { outline: 5px solid #fff; outline-offset: 3px; 
   .seq { gap: 6px; font-size: 28px; flex-wrap: nowrap; } .seq > * { min-width: 1.6em; padding-left: 5px; padding-right: 5px; } .seq.emo > * { font-size: 28px; }
   .merk { justify-content: center; } .merk-scene { max-height: 330px; }
 }
+
+/* ---------- Memory ---------- */
+.game-stage.play.g-memory { border-radius: 24px; padding: 14px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--tc) 34%, #fff), color-mix(in srgb, var(--tc) 70%, #fff)); }
+.mm-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; padding: 6px 4px 24px; }
+.mm-theme { border: 4px solid #fff; border-radius: 28px; padding: 22px 12px 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; background: linear-gradient(color-mix(in srgb, var(--tc) 62%, #fff), color-mix(in srgb, var(--tc) 24%, #fff)); box-shadow: 0 7px 0 color-mix(in srgb, var(--tc) 72%, #000), 0 14px 22px rgba(60, 40, 20, .16); transition: transform .12s; }
+.mm-theme:active { transform: translateY(5px); }
+.mm-theme b { font-size: 22px; }
+.mm-fan { display: flex; }
+.mm-fan i, .mm-front { background: #fffdf6; display: grid; place-items: center; }
+.mm-fan i { width: 88px; height: 88px; border-radius: 18px; margin: 0 -7px; padding: 6px; box-shadow: 0 4px 8px rgba(40, 20, 60, .28); font-style: normal; }
+.mm-fan i:first-child { rotate: -7deg; } .mm-fan i:last-child { rotate: 7deg; } .mm-fan i:nth-child(2):not(:last-child) { z-index: 1; translate: 0 -8px; }
+.mm-fan svg, .mm-front svg { width: 100%; height: 100%; display: block; }
+.mm-emo { font-size: 54px; line-height: 1; display: grid; place-items: center; }
+.mm-emo .ani { width: 1.1em; height: 1.1em; font-size: inherit; } .mm-emo .ani.emo { background: none; box-shadow: none; }
+#game-stage .mm-sizes .pz-size { flex-direction: column; border-color: var(--tc); box-shadow: 0 5px 0 color-mix(in srgb, var(--tc) 72%, #000); }
+#game-stage .pz-size.last { background: color-mix(in srgb, var(--tc) 18%, #fff); }
+.mm-mini { display: grid; grid-template-columns: repeat(var(--c), 1fr); gap: 4px; width: 84px; flex: 1; align-content: center; }
+.mm-mini i { aspect-ratio: 1; border-radius: 4px; background: var(--tc); }
+.mm-board { flex: 1; min-height: 0; display: grid; justify-content: center; align-content: center; }
+.mm-card { width: var(--s); height: var(--s); padding: 0; background: none; perspective: 700px; }
+.mm-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .35s; }
+.mm-card.open .mm-in { transform: rotateY(180deg); }
+.mm-back, .mm-front { position: absolute; inset: 0; border: calc(var(--s) * .045) solid #fff; border-radius: calc(var(--s) * .16); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mm-back { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .5) 0 16%, transparent 17%), repeating-linear-gradient(45deg, rgba(255, 255, 255, .16) 0 8px, transparent 8px 18px), linear-gradient(color-mix(in srgb, var(--tc) 82%, #fff), var(--tc)); box-shadow: 0 5px 0 color-mix(in srgb, var(--tc) 68%, #000), 0 8px 12px rgba(30, 20, 50, .25); }
+.mm-front { transform: rotateY(180deg); padding: 5%; overflow: hidden; box-shadow: 0 5px 0 color-mix(in srgb, var(--tc) 40%, #fff), 0 8px 12px rgba(30, 20, 50, .2); }
+.mm-front .mm-emo { font-size: calc(var(--s) * .58); }
+.mm-card.found .mm-front { border-color: #ffd23f; box-shadow: 0 5px 0 #c99a17; }
+.mm-card.found .mm-in { animation: mm-yay .5s .25s; }
+@keyframes mm-yay { 40% { transform: rotateY(180deg) scale(1.1) rotate(4deg); } }
+.mm-card:focus-visible { outline: 5px solid #ffd23f; outline-offset: 3px; border-radius: calc(var(--s) * .16); }
+@media (max-width: 520px) { .mm-themes { grid-template-columns: 1fr 1fr; gap: 14px; } .mm-theme { padding: 18px 6px 12px; justify-content: space-between; } .mm-theme b { font-size: 17px; } .mm-fan i { width: 62px; height: 62px; margin: 0 -9px; border-radius: 14px; } .mm-emo { font-size: 38px; } }
