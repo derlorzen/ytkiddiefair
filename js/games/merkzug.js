@@ -43,9 +43,11 @@
     const setTunnel = (on) => { tunnel.classList.toggle('on', on); rail.classList.toggle('cut', on); };
     const qEl = stage.querySelector('.merk-q'), poolEl = stage.querySelector('.merk-pool'), prog = stage.querySelector('.g-progress');
     const startEl = stage.querySelector('.merk-start');
-    let n = L.start, round = 0, correct = 0, dead = false, timers = [], phase = 'idle', lastSay = '';
+    let n = L.start, round = 0, correct = 0, dead = false, timers = [], stops = [], phase = 'idle', lastSay = '';
     const marks = [];
     const at = (fn, ms) => timers.push(setTimeout(() => { if (!dead) fn(); }, ms));
+    /** Weiter, sobald alles ausgesprochen ist: Die Namen der Tiere dürfen nicht abgeschnitten werden. */
+    const calm = (fn, ms) => { stops.push(Speech.whenQuiet(() => { if (!dead) fn(); }, ms)); };
     const say = (t) => { lastSay = t; api.say(t); };
     const drawProg = () => { prog.innerHTML = Array.from({ length: ROUNDS }, (_, k) => `<i class="${marks[k] || ''} ${k === round ? 'now' : ''}"></i>`).join(''); };
 
@@ -72,11 +74,13 @@
       setTunnel(false);
       if (round === 0 || first) say(round === 0 ? 'Schau genau!' : '');
       const step = L.show;
-      train.forEach((a, k) => at(() => {
-        trainEl.querySelector(`[data-k="${k}"] b`).innerHTML = ani(a[0]);
-        sfx('step'); if (L.names) api.say(a[1]);
-      }, 700 + k * step));
-      at(() => hideTrain(type, train), 700 + train.length * step + 900);
+      const board = (k) => {
+        if (k === train.length) return calm(() => hideTrain(type, train), 900);
+        trainEl.querySelector(`[data-k="${k}"] b`).innerHTML = ani(train[k][0]);
+        sfx('step'); if (L.names) api.say(train[k][1]);
+        calm(() => board(k + 1), step);
+      };
+      calm(() => board(0), 700);
     }
     function hideTrain(type, train) {
       setTunnel(true); at(() => { trainEl.classList.add('gone'); sfx('click'); }, 450);
@@ -148,7 +152,7 @@
         n = Math.max(2, n - 1);
       }
       round++; drawProg();
-      at(startRound, ok ? 1800 : 3200);
+      calm(startRound, ok ? 1800 : 3200);
     }
     function finish() {
       poolEl.innerHTML = ''; qEl.textContent = '';
@@ -163,11 +167,12 @@
     startEl.querySelector('button').addEventListener('click', () => { startEl.hidden = true; Speech.stop(); sfx('click'); startRound(); });
     const intro = INTRO[L.type] + ' Tippe auf Los, wenn du bereit bist.';
     say(intro);
+    Speech.preload(['Schau genau!', ...(L.names ? ANIMALS.map((a) => a[1]) : [])]);
     api.setHint(L.type === 'back' ? '🔁 rückwärts: das letzte Tier zuerst' : '👀 gut merken');
     drawProg();
     setTimeout(() => startEl.querySelector('button').focus(), 50);
     return {
-      destroy() { dead = true; ro.disconnect(); timers.forEach(clearTimeout); },
+      destroy() { dead = true; ro.disconnect(); timers.forEach(clearTimeout); stops.forEach((f) => f()); },
       repeat() { api.say(phase === 'idle' ? intro : lastSay || INTRO[L.type]); },
     };
   }

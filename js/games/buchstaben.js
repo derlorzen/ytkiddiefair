@@ -134,7 +134,7 @@
           const c = tiles[b.dataset.k];
           if (c === w[pos]) {
             slots[pos].textContent = c; slots[pos].classList.add('on'); b.disabled = true; b.classList.add('used'); pos++; sfx('click');
-            if (pos === w.length) { ctx.say(cap(w)); setTimeout(() => ctx.ok(), 600); }
+            if (pos === w.length) { ctx.say(cap(w)); Speech.whenQuiet(() => { if (box.isConnected) ctx.ok(); }, 600, 3000); }
           } else { b.classList.add('wrong'); ctx.fail(); ctx.say(`Hör genau: ${cap(w)}. Was kommt nach ${pos ? w.slice(0, pos) : 'dem Anfang'}?`); setTimeout(() => b.classList.remove('wrong'), 400); }
         });
       },

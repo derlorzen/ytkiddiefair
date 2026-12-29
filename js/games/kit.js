@@ -53,26 +53,47 @@ const Speech = {
     return settings.voice !== 'device' && window.Sync && Sync.loggedIn && Sync.tts && Date.now() > this.failUntil;
   },
   clean(text) { return String(text).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim(); },
+  loads: new Map(),
+  /** Ton zu einem Satz holen: { buf, used }. used: 'chirp' oder 'ramona' – wer wirklich spricht. Gleiche Anfragen laufen nur einmal. */
+  load(t, rate) {
+    const v = settings.voice === 'chirp' ? 'chirp' : 'ramona', r = Math.round(rate * 20) / 20, key = v + '|' + r + '|' + t;
+    if (this.bufs.has(key)) return { buf: this.bufs.get(key), used: v };
+    if (!this.loads.has(key)) this.loads.set(key, this.fetchVoice(t, r, v, key).finally(() => this.loads.delete(key)));
+    return this.loads.get(key);
+  },
+  async fetchVoice(t, r, v, key) {
+    const ctx = Sfx.audio(); if (!ctx) throw new Error('kein Audio');
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), v === 'chirp' ? 8000 : 4000);
+    try {
+      const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}&v=${v}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const buf = await ctx.decodeAudioData(await res.arrayBuffer()), used = res.headers.get('X-KK-Voice') || 'ramona';
+      if (used === v) this.bufs.set(key, buf);     // Ersatzstimme nicht merken
+      if (this.bufs.size > 120) this.bufs.delete(this.bufs.keys().next().value);
+      return { buf, used };
+    } finally { clearTimeout(to); }
+  },
+  /** Sätze vorab holen (höchstens drei gleichzeitig), damit sie später ohne Verzögerung kommen. */
+  async preload(texts, rate = 0.92) {
+    if (settings.gameSpeech === false || !this.useServer()) return;
+    const todo = [...new Set(texts.map((t) => this.clean(t)))];
+    const work = async () => { while (todo.length) { try { await this.load(todo.shift(), rate); } catch { return; } } };
+    await Promise.all([work(), work(), work()]);
+  },
+  /** Ist gerade alles ausgesprochen? */
+  quiet() { return settings.gameSpeech === false || Date.now() >= this.endAt; },
+  /** fn nach frühestens ms aufrufen, sobald ausgesprochen ist (höchstens extra ms später). Liefert eine Funktion zum Abbrechen. */
+  whenQuiet(fn, ms = 0, extra = 6000) {
+    const t0 = Date.now(); let t = 0;
+    const look = () => { const d = Date.now() - t0; if (d >= ms && (this.quiet() || d >= ms + extra)) fn(); else t = setTimeout(look, d < ms ? ms - d : 60); };
+    t = setTimeout(look, ms); return () => clearTimeout(t);
+  },
   /** Liefert die Stimme, die wirklich gesprochen hat ('chirp', 'ramona' oder 'device'). */
   async server(text, rate, seq) {
     const t = this.clean(text); if (!t) return;
-    const v = settings.voice === 'chirp' ? 'chirp' : 'ramona'; let used = v;
     this.endAt = Infinity;                         // steht erst fest, wenn der Ton geladen ist
-    const r = Math.round(rate * 20) / 20;
-    const key = v + '|' + r + '|' + t;
     try {
-      const ctx = Sfx.audio(); if (!ctx) throw new Error('kein Audio');
-      let buf = this.bufs.get(key);
-      if (!buf) {
-        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), v === 'chirp' ? 8000 : 4000);
-        const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}&v=${v}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
-        clearTimeout(to);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        buf = await ctx.decodeAudioData(await res.arrayBuffer());
-        used = res.headers.get('X-KK-Voice') || 'ramona';
-        if (used === v) this.bufs.set(key, buf);   // Ersatzstimme nicht merken
-        if (this.bufs.size > 120) this.bufs.delete(this.bufs.keys().next().value);
-      }
+      const { buf, used } = await this.load(t, rate), ctx = Sfx.audio();
       if (seq !== this.seq) return;                // inzwischen etwas anderes gesagt oder gestoppt
       this.stopServer(); this.web('', rate);       // laufende Gerätestimme beenden
       const src = ctx.createBufferSource(); const g = ctx.createGain();
@@ -101,7 +122,7 @@ const Speech = {
     } catch { /* keine Sprachausgabe */ }
   },
   stop() {
-    this.seq++; this.stopServer();
+    this.seq++; this.endAt = 0; this.stopServer();
     if (Native.available) Native.call('stopSpeak').catch(() => {});
     try { speechSynthesis.cancel(); } catch { /* egal */ }
   },
@@ -778,7 +799,7 @@ const PADI = (() => {
 })();
 const PRAISE = ['Richtig!', 'Super!', 'Genau!', 'Toll!', 'Prima!', 'Klasse!', 'Stimmt!'];
 function runQuiz(stage, api, tasks) {
-  let i = 0, errors = 0, wrongThis = false, cleanup = null, timer = null, dead = false;
+  let i = 0, errors = 0, wrongThis = false, cleanup = null, stopWait = () => {}, dead = false;
   stage.innerHTML = `<div class="quiz"><div class="g-progress"></div><div class="quiz-frame"><div class="quiz-host">${ani((GameKit.current && GameKit.current.host) || '🦉')}</div><div class="quiz-box"></div></div></div>`;
   const host = stage.querySelector('.quiz-host');
   const react = (c) => { host.classList.remove('yay', 'oops'); void host.offsetWidth; host.classList.add(c); };
@@ -822,11 +843,11 @@ function runQuiz(stage, api, tasks) {
     marks[i] = wrongThis ? 'miss' : 'ok'; sfx('good'); react('yay');
     api.say(pick(PRAISE));
     i++; drawProg();
-    timer = setTimeout(next, 1100);
+    stopWait = Speech.whenQuiet(next, 1100, 2000);   // das Lob aussprechen lassen
   }
-  next();
+  next(); Speech.preload(PRAISE);
   return {
-    destroy() { dead = true; clearTimeout(timer); if (cleanup) try { cleanup(); } catch { /* egal */ } },
+    destroy() { dead = true; stopWait(); if (cleanup) try { cleanup(); } catch { /* egal */ } },
     repeat() { const t = tasks[i]; if (t && t.say) api.say(t.say); },
   };
 }

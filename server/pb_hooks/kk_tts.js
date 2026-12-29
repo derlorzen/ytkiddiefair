@@ -40,6 +40,7 @@ function usage(c, add) {
 
 /** Google Chirp: liefert den Dateipfad oder "" (dann spricht Ramona). */
 function chirp(c, text, rate) {
+  if (!/[.!?…:,;]$/.test(text)) text += ".";   // einzelne Wörter klingen mit Satzende vollständiger
   const name = $security.sha256(c.voice + "|" + rate + "|" + text);
   const file = c.dir + "/" + name + ".mp3";
   if (exists(file)) return file;
