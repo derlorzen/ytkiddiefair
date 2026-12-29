@@ -524,6 +524,8 @@ async function renderInsights() {
 }
 window.renderInsights = renderInsights;
 
+let voiceText = 'Super gemacht! Was möchtest du als Nächstes spielen?';   // Satz für die Hörprobe
+
 function gamesPanelHtml(s) {
   if (!window.GameKit) return '';
   const off = s.gamesOff || [];
@@ -544,9 +546,12 @@ function gamesPanelHtml(s) {
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameSpeech" ${s.gameSpeech !== false ? 'checked' : ''}> Aufgaben vorlesen</label></div>
     ${Sync.tts ? `<div class="row"><label>Stimme</label>
       <select class="field" style="width:auto" data-set="voice">
-        <option value="server" ${s.voice !== 'device' ? 'selected' : ''}>Ramona (natürliche Stimme vom Server)</option>
+        <option value="server" ${s.voice !== 'device' && s.voice !== 'chirp' ? 'selected' : ''}>Ramona (vom eigenen Server)</option>
+        <option value="chirp" ${s.voice === 'chirp' ? 'selected' : ''} ${Sync.chirp || s.voice === 'chirp' ? '' : 'disabled'}>Sulafat (Google Chirp)${Sync.chirp ? '' : ' – noch nicht eingerichtet'}</option>
         <option value="device" ${s.voice === 'device' ? 'selected' : ''}>Stimme des Geräts</option>
-      </select><button class="btn" data-act="voice-test">🔊 Probe</button></div>` : ''}
+      </select></div>
+    <div class="row"><input class="field" id="voice-text" maxlength="200" aria-label="Satz für die Hörprobe" value="${esc(voiceText)}"><button class="btn" data-act="voice-test">🔊 Probe</button></div>
+    <p class="hint">${Sync.chirp ? 'Bei Sulafat gehen die vorgelesenen Texte an Google, auch Namen und eure eigenen Texte. Jeder Satz wird nur einmal erzeugt. Klappt es nicht, spricht Ramona.' : 'Sulafat braucht einen Google-Schlüssel auf dem Server (<code>KK_GOOGLE_TTS_KEY</code>).'}</p>` : ''}
     <div class="row"><label class="switch"><input type="checkbox" data-set="gameMusic" ${s.gameMusic !== false ? 'checked' : ''}> Hintergrundmusik</label></div>
   </section>
   <section class="panel">
@@ -673,7 +678,14 @@ parentBody.addEventListener('click', async (e) => {
     try { await Sync.pb.collection('clips').delete(id); await Clips.refresh(true); } catch { toast('Keine Verbindung zum Server'); }
     return renderClipsPanel();
   }
-  if (act === 'voice-test') { Speech.say('Hallo! So klinge ich, wenn ich dir die Aufgaben vorlese.'); return; }
+  if (act === 'voice-test') {
+    if (settings.gameSpeech === false) return toast('„Aufgaben vorlesen“ ist ausgeschaltet');
+    const want = settings.voice === 'chirp' ? 'chirp' : settings.voice === 'device' ? 'device' : 'ramona';
+    Speech.failUntil = 0;
+    const used = await Speech.say(voiceText.trim() || 'Hallo!');
+    if (used && used !== want) toast(`${want === 'chirp' ? 'Sulafat' : 'Ramona'} ist gerade nicht erreichbar. Das war ${used === 'ramona' ? 'Ramona' : 'die Gerätestimme'}.`, 5000);
+    return;
+  }
   if (act === 'fam-join') { accountMode = 'join'; return show('account'); }
   if (act === 'fam-name') {
     try { await Sync.setName($('#fam-name').value.trim()); toast('Name gespeichert ✔'); } catch { toast('Keine Verbindung zum Server'); }
@@ -1046,6 +1058,7 @@ window.addEventListener('online', () => refreshAll());
 
 // Lautstärke-Regler: Wert beim Ziehen anzeigen
 parentBody.addEventListener('input', (e) => {
+  if (e.target.id === 'voice-text') { voiceText = e.target.value; return; }
   const el = e.target;
   if (el.matches('[data-vol], [data-volmax]')) { const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value + ' %'; }
 });

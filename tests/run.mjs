@@ -3,11 +3,11 @@
 //   PB_BIN=/pfad/zu/pocketbase   (sonst wird PocketBase in tests/.cache heruntergeladen)
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync, cpSync, readFileSync, existsSync, mkdirSync, statSync, createReadStream, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, cpSync, readFileSync, existsSync, mkdirSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mockGoogle } from './mock-google.mjs';
+import { mockGoogle, wav } from './mock-google.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -47,6 +47,8 @@ const g = mockGoogle().listen(G_PORT);
 const work = mkdtempSync(join(tmpdir(), 'kk-test-'));
 cpSync(join(root, 'server/pb_hooks'), join(work, 'pb_hooks'), { recursive: true });
 cpSync(join(root, 'server/pb_migrations'), join(work, 'pb_migrations'), { recursive: true });
+// Nachbau der Stimme „Ramona“: schreibt statt Sprache einen kurzen Ton
+writeFileSync(join(work, 'ton.wav'), wav()); writeFileSync(join(work, 'piper'), `#!/bin/sh\nwhile [ "$1" != --output_file ]; do shift; done\ncp "${work}/ton.wav" "$2"\n`, { mode: 0o755 });
 const bin = pocketbase();
 const data = join(work, 'pb_data');
 execFileSync(bin, ['superuser', 'upsert', 'admin@test.local', 'adminadmin123', '--dir=' + data], { cwd: work, stdio: 'ignore' });
@@ -54,6 +56,7 @@ const pb = spawn(bin, ['serve', '--http=127.0.0.1:' + PB_PORT, '--dir=' + data],
   cwd: work,
   env: { ...process.env, KK_MAX_USERS: '0', KK_GOOGLE_CLIENT_ID: 'cid', KK_GOOGLE_CLIENT_SECRET: 'sec',
     KK_GD_TOKEN_URL: `http://127.0.0.1:${G_PORT}/token`, KK_GD_AUTH_URL: `http://127.0.0.1:${G_PORT}/auth`, KK_GD_API: `http://127.0.0.1:${G_PORT}`,
+    KK_PIPER: join(work, 'piper'), KK_PIPER_MODEL: join(work, 'ton.wav'), KK_GOOGLE_TTS_KEY: 'tts-key', KK_GOOGLE_TTS_LIMIT: '600', KK_GOOGLE_TTS_API: `http://127.0.0.1:${G_PORT}`,
     KK_PUBLIC_URL: `http://127.0.0.1:${PB_PORT}` },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -68,7 +71,7 @@ const files = readdirSync(here).filter((f) => f.endsWith('.test.mjs') && new Reg
  .map((f) => join(here, f));
 const t = spawn(process.execPath, ['--test', '--test-concurrency=1', ...process.argv.slice(2), ...files], {
   stdio: 'inherit',
-  env: { ...process.env, KK_APP: `http://localhost:${APP_PORT}`, KK_PB: `http://127.0.0.1:${PB_PORT}` },
+  env: { ...process.env, KK_APP: `http://localhost:${APP_PORT}`, KK_PB: `http://127.0.0.1:${PB_PORT}`, KK_G: `http://127.0.0.1:${G_PORT}` },
 });
 const code = await new Promise((r) => t.on('exit', r));
 pb.kill(); app.close(); g.close();

@@ -104,6 +104,16 @@ Google Drive einmalig für den Server einrichten:
 Ohne diese Variablen gibt es nur Herunterladen/Einspielen als Datei. Zusätzlich empfiehlt sich eine Sicherung des
 ganzen Servers (Ordner `pb_data`, z. B. über die Backup-Funktion im PocketBase-Dashboard unter `/_/`).
 
+### Google-Stimme „Sulafat“ (optional)
+
+1. console.cloud.google.com → Projekt wählen (mit Rechnungskonto) → „APIs & Dienste“ → Bibliothek → **Cloud Text-to-Speech API** aktivieren.
+2. „Anmeldedaten“ → „API-Schlüssel“ erstellen und auf die Cloud Text-to-Speech API beschränken.
+3. In Coolify `KK_GOOGLE_TTS_KEY` setzen und neu deployen. Danach unter 🎮 Spiele → Stimme „Sulafat“ wählen.
+
+Jeder Satz wird einmal erzeugt und ein Jahr zwischengespeichert. `KK_GOOGLE_TTS_LIMIT` begrenzt die Zeichen je Kalendermonat
+(Standard 900000, bei Google ist 1 Mio. frei); danach, ohne Schlüssel oder bei Fehlern spricht Ramona. Die vorgelesenen Texte gehen
+an Google, der Schlüssel bleibt auf dem Server. Andere Stimme: `KK_GOOGLE_TTS_VOICE`.
+
 ### Zentraler YouTube-Schlüssel
 
 Ist auf dem Server `YT_API_KEY` gesetzt, brauchen die Geräte keinen eigenen Schlüssel. Die App fragt die
@@ -218,7 +228,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - **Datensicherung:** als Datei oder automatisch ins eigene Google Drive, Wiederherstellen per Klick (siehe unten).
 - **Sanftes Ende:** Elternbereich → ⏱️ Zeit → „Sanftes Ende“. Vorwarnung (2/5/10 Min. vorher), das laufende Video (höchstens 5 Min. Überzeit) bzw. die laufende Spielrunde (max. 3 Min.) darf zu Ende gehen, danach ein ruhiger Abschluss-Bildschirm mit Vorschlag zur Ruhe-Ecke. Ansagen lassen sich in der Aufnahme-Ecke selbst aufnehmen („Gleich ist Schluss“, „Letztes Mal“).
 - **Eure Videos und Texte (Aufnahme-Ecke):** Elternbereich → 🎮 Spiele → „Eure Videos und Texte für dein Kind“. Pro Anlass (Lob, Rekord, Mut machen, Aufgabe erledigt, Begrüßung, Zeit ist um, Gute Nacht) kurze Video- oder Sprachclips direkt mit dem Handy aufnehmen. Sie erscheinen in einer runden Blase, z. B. nach einem geschafften Level; Dazu eigene Texte, die die Vorlesestimme spricht (eine Zeile je Text). Pro Anlass beliebig viele Aufnahmen und bis zu 30 Texte; gespielt wird zufällig, und nichts wiederholt sich, bevor alle dran waren. Gespeichert als geschützte Dateien im Familienkonto (nur mit Anmeldung abrufbar), auf den Geräten zwischengespeichert.
-- **Vorlesestimme:** Mit Elternkonto liest „Ramona“ vor, eine freie neuronale Stimme (Piper), die direkt auf dem Kinderkino-Server läuft – auf allen Geräten gleich, auch auf Fire TV. Jeder Satz wird einmal erzeugt und zwischengespeichert. Ist der Server nicht erreichbar, springt die Gerätestimme ein; umstellbar unter 🎮 Spiele → Stimme.
+- **Vorlesestimme:** Mit Elternkonto liest „Ramona“ vor, eine freie neuronale Stimme (Piper), die direkt auf dem Kinderkino-Server läuft – auf allen Geräten gleich, auch auf Fire TV. Jeder Satz wird einmal erzeugt und zwischengespeichert. Ist der Server nicht erreichbar, springt die Gerätestimme ein; umstellbar unter 🎮 Spiele → Stimme. Dort steht auch „Sulafat“ (Google Chirp 3 HD) zur Wahl, sobald der Server einen Google-Schlüssel hat (siehe „Google-Stimme“).
 - **Auswertung** im Elternbereich: Minuten pro Tag (YouTube/Spiele) der letzten 7 Tage und je Spiel ein Vergleich mit der Vorwoche (geschaffte Level, Trefferquote, bei Eulen-Wache Reaktionszeit und vorschnelles Tippen, bei Merk-Zug die Merkspanne). Beobachtungen, keine Diagnose.
 - Die Live-Ansicht zeigt, welches Spiel und Level gerade läuft. Spiele erscheinen auch im Verlauf.
 - **Grafik und Ton:** Bruno läuft mit PixiJS (WebGL, sonst Canvas) und Kenney-Grafiken, die Dinos stammen aus einem freien Dino-Set. Die Klotzkiste nutzt Kenney-Puzzle-Kacheln mit Edelsteinen und Funkel-Effekten. Alle Spiele haben echte Geräusche; Bruno, Klotzkiste und Ruhe-Ecke haben Hintergrundmusik, die beim Vorlesen leiser wird. Musik lässt sich im Elternbereich (🎮 Spiele) abschalten, alle Töne über den 🔊-Knopf. Quellen und Lizenzen: `assets/CREDITS.md`.

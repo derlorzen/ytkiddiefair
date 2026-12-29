@@ -1,6 +1,14 @@
 // Minimaler Google-OAuth/Drive-Nachbau für lokale Tests
 import http from "node:http";
-const files = {}; let n = 0;
+const files = {}, tts = []; let n = 0;
+/** Kurzer, leiser Ton als WAV-Datei. */
+export function wav(sec = 0.4, rate = 16000) {
+  const len = Math.round(sec * rate), b = Buffer.alloc(44 + len * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + len * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(len * 2, 40);
+  for (let i = 0; i < len; i++) b.writeInt16LE(Math.round(Math.sin(i / 6) * 3000), 44 + i * 2);
+  return b;
+}
 export const mockGoogle = () => http.createServer((req, res) => {
   let body = []; req.on('data', (c) => body.push(c)); req.on('end', () => {
     body = Buffer.concat(body).toString();
@@ -10,6 +18,11 @@ export const mockGoogle = () => http.createServer((req, res) => {
       const p = new URLSearchParams(body);
       if (p.get('grant_type') === 'authorization_code') return j(200, { access_token: 'at', refresh_token: 'rt1', id_token: 'h.' + Buffer.from(JSON.stringify({ email: 'eltern@example.org' })).toString('base64url') + '.s' });
       return p.get('refresh_token') === 'rt1' ? j(200, { access_token: 'at' }) : j(400, { error: 'invalid_grant' });
+    }
+    if (u.pathname === '/tts-log') return j(200, tts);
+    if (u.pathname === '/v1/text:synthesize') {   // Sprachausgabe: ein kurzer Ton; „KAPUTT“ im Text schlägt fehl
+      const q = JSON.parse(body); tts.push({ key: req.headers['x-goog-api-key'], ...q });
+      return q.input.text.includes('KAPUTT') ? j(403, { error: { message: 'API key not valid' } }) : j(200, { audioContent: wav().toString('base64') });
     }
     if (req.headers.authorization !== 'Bearer at') return j(401, {});
     if (u.pathname === '/drive/v3/files' && req.method === 'POST') { const id = 'folder' + (++n); files[id] = { folder: true }; return j(200, { id }); }

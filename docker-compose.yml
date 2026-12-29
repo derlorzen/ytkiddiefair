@@ -11,6 +11,13 @@ services:
       - PB_ADMIN_EMAIL=${PB_ADMIN_EMAIL:-}
       - PB_ADMIN_PASSWORD=${PB_ADMIN_PASSWORD:-}
       - YT_API_KEY=${YT_API_KEY:-}
+      # Optional: Vorlesestimme „Sulafat“ von Google (siehe README)
+      - KK_GOOGLE_TTS_KEY=${KK_GOOGLE_TTS_KEY:-}
+      - KK_GOOGLE_TTS_LIMIT=${KK_GOOGLE_TTS_LIMIT:-}
+      # Optional: Sicherung ins eigene Google Drive (siehe README)
+      - KK_GOOGLE_CLIENT_ID=${KK_GOOGLE_CLIENT_ID:-}
+      - KK_GOOGLE_CLIENT_SECRET=${KK_GOOGLE_CLIENT_SECRET:-}
+      - KK_PUBLIC_URL=${KK_PUBLIC_URL:-}
       # Optional für Kamera/Sprechen von unterwegs (siehe README)
       - KK_TURN_URLS=${KK_TURN_URLS:-}
       - KK_TURN_USER=${KK_TURN_USER:-}

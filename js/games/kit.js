@@ -22,7 +22,7 @@ const Speech = {
   say(text, { rate = 0.92 } = {}) {
     if (!text || settings.gameSpeech === false) return;
     this.seq++;
-    if (this.useServer()) { this.server(text, rate, this.seq); return; }
+    if (this.useServer()) return this.server(text, rate, this.seq);
     this.device(text, rate);
   },
   /** Vorlesen und danach weitermachen. Wird inzwischen etwas anderes gesagt, entfällt cb. */
@@ -47,27 +47,30 @@ const Speech = {
     this.web(text, rate);
   },
 
-  /* Natürliche Stimme (Piper auf dem Kinderkino-Server), Gerätestimme als Ersatz */
+  /* Natürliche Stimme vom Kinderkino-Server (Ramona/Piper oder Sulafat/Google Chirp), Gerätestimme als Ersatz */
   seq: 0, src: null, bufs: new Map(), failUntil: 0,
   useServer() {
     return settings.voice !== 'device' && window.Sync && Sync.loggedIn && Sync.tts && Date.now() > this.failUntil;
   },
   clean(text) { return String(text).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim(); },
+  /** Liefert die Stimme, die wirklich gesprochen hat ('chirp', 'ramona' oder 'device'). */
   async server(text, rate, seq) {
     const t = this.clean(text); if (!t) return;
+    const v = settings.voice === 'chirp' ? 'chirp' : 'ramona'; let used = v;
     this.endAt = Infinity;                         // steht erst fest, wenn der Ton geladen ist
     const r = Math.round(rate * 20) / 20;
-    const key = r + '|' + t;
+    const key = v + '|' + r + '|' + t;
     try {
       const ctx = Sfx.audio(); if (!ctx) throw new Error('kein Audio');
       let buf = this.bufs.get(key);
       if (!buf) {
-        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
-        const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), v === 'chirp' ? 8000 : 4000);
+        const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}&v=${v}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
         clearTimeout(to);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         buf = await ctx.decodeAudioData(await res.arrayBuffer());
-        this.bufs.set(key, buf);
+        used = res.headers.get('X-KK-Voice') || 'ramona';
+        if (used === v) this.bufs.set(key, buf);   // Ersatzstimme nicht merken
         if (this.bufs.size > 120) this.bufs.delete(this.bufs.keys().next().value);
       }
       if (seq !== this.seq) return;                // inzwischen etwas anderes gesagt oder gestoppt
@@ -77,10 +80,11 @@ const Speech = {
       if (typeof Music !== 'undefined') Music.duck(buf.duration * 1000 + 300);
       src.start(); this.src = src; this.endAt = Date.now() + buf.duration * 1000 + 150;
       src.onended = () => { if (this.src === src) this.src = null; };
+      return used;
     } catch (err) {
       if (seq !== this.seq) return;
       this.failUntil = Date.now() + 60000;         // eine Minute lang Gerätestimme, dann neu versuchen
-      this.device(text, rate);
+      this.device(text, rate); return 'device';
     }
   },
   stopServer() { try { this.src && this.src.stop(); } catch { /* schon zu Ende */ } this.src = null; },

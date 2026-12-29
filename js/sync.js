@@ -200,11 +200,12 @@ const Sync = {
   /** Fähigkeiten des Servers abfragen (z. B. zentraler YouTube-Schlüssel). */
   youtubeProxy: store.get('kk.ytProxy', false),
   tts: store.get('kk.tts', false),
+  chirp: false,                                   // Google-Stimme auf dem Server eingerichtet?
   async loadServerConfig() {
     try {
       const c = await this.pb.send('/api/kk/config', { method: 'GET' });
       this.youtubeProxy = !!(c && c.youtube);
-      this.tts = !!(c && c.tts);
+      this.tts = !!(c && c.tts); this.chirp = !!(c && c.chirp);
     } catch { this.youtubeProxy = false; this.tts = false; }
     store.set('kk.tts', this.tts);
     store.set('kk.ytProxy', this.youtubeProxy);

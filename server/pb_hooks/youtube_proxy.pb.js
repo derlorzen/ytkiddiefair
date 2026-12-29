@@ -5,11 +5,8 @@
 
 // Für die App: Ist ein zentraler Schlüssel hinterlegt?
 routerAdd("GET", "/api/kk/config", (e) => {
-  const bin = $os.getenv("KK_PIPER") || "/pb/piper/piper";
-  const model = $os.getenv("KK_PIPER_MODEL") || "/pb/voices/de_DE-ramona-low.onnx";
-  let tts = false;
-  try { $os.stat(bin); $os.stat(model); tts = true; } catch (_) {}
-  return e.json(200, { youtube: !!$os.getenv("YT_API_KEY"), tts: tts });
+  const v = require(`${__hooks}/kk_tts.js`).available();
+  return e.json(200, { youtube: !!$os.getenv("YT_API_KEY"), tts: v.ramona || v.chirp, chirp: v.chirp });
 });
 
 routerAdd("GET", "/api/kk/yt/{endpoint}", (e) => {
