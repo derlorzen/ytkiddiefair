@@ -181,7 +181,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 
 ## Spiele
 
-Über den 🎮-Knopf auf dem Startbildschirm gibt es acht eigene Spiele für Kinder ab etwa 5 Jahren, jeweils mit 30 bis 60 Leveln in mehreren Welten. Alles funktioniert ohne Lesen: Regeln und Hinweise sind Bilder und werden vorgelesen.
+Über den 🎮-Knopf auf dem Startbildschirm gibt es eigene Spiele für Kinder ab etwa 5 Jahren, die meisten mit 18 bis 60 Leveln in mehreren Welten. Alles funktioniert ohne Lesen: Regeln und Hinweise sind Bilder und werden vorgelesen.
 
 | Spiel | Worum es geht | Level |
 |---|---|---|
@@ -203,6 +203,13 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - **Alte Geräte entfernen:** In „Geräte gerade“ haben nicht verbundene Geräte einen Knopf 🗑️ „Gerät entfernen“ (Nutzungszeit und Verlauf bleiben).
 - **Nachspuren:** 10 Schwünge und Formen, die Ziffern 0–9 und alle Großbuchstaben mit dem Finger nachfahren – mit Startpunkt, Richtungspfeilen und Strichreihenfolge. Freie Auswahl, Geschafftes bekommt einen Stern. Eigene kurze Wörter (bis 6 Buchstaben, z. B. Namen) tragen die Eltern unter „Spiele“ ein. Zählt als Lernspiel (auf Wunsch nicht zur Spielzeit).
 - **Memory:** Karten aufdecken und Paare finden, mit 6, 8, 12, 16 oder 20 Karten. Fünf Themen: Dinos, Haushaltsgeräte, Gefühle, Zahlen und Punkte, „Was gehört zusammen?“. Jede Karte sagt, was sie zeigt; zu jedem Paar gibt es einen kurzen Satz.
+- **Muster-Detektiv:** In einem Bilderfeld (2×2 oder 3×3) fehlt das letzte Bild. Regeln aus Form, Farbe, Größe, Anzahl und Drehung, 32 Level.
+- **Tier-Waage:** Vergleichen, ordnen, ausgleichen und einsetzen („Ein Bär wiegt so viel wie zwei Hasen …“), 20 Level.
+- **Spiegelbild:** Die andere Hälfte eines Musters ergänzen, erst links/rechts, später im Wasser auf dem Kopf, 24 Level.
+- **Rausfahren:** Autos verschieben, bis das rote Auto rauskommt. 24 berechnete Rätsel mit 1 bis 15 nötigen Zügen, mit Hilfe-Knopf.
+- **Ampel-Dino:** Gedrückt halten zum Laufen, loslassen zum Stehen; später ist die Regel vertauscht. 18 Level.
+- **Leise Schnecke:** Die Schnecke langsam den Weg entlangführen; wer hetzt, bei dem versteckt sie sich kurz. 18 Level.
+- **Was hilft dem Dino?** Gefühle erkennen, Hilfreiches aussuchen (ohne „falsch“) und Atmen, Zählen, Drücken selbst ausprobieren. 18 Level.
 - **Mein Puzzle:** Freie Auswahl aus allen Malbuch-Bildern, auch den hochgeladenen; selbst ausgemalte stehen vorne, die anderen werden automatisch eingefärbt. Puzzle mit 6, 9, 12, 16, 20, 24, 30, 36, 42 oder 48 Teilen. Ziehen oder antippen; 💡 zeigt den richtigen Platz. Selbst ausgemalte Bilder gibt es nur auf dem Gerät, auf dem sie gemalt wurden.
 - **Malbuch:** 18 selbst gezeichnete Ausmalbilder (Bruno der Dino, Tiere, Fahrzeuge, Burg, Regenbogen …) zum freien Auswählen, ohne Level und Sterne. Farbeimer füllt Flächen, Pinsel malt frei, dazu Regenbogenfarbe, Rückgängig und Neu. Jedes Bild bleibt auf dem Gerät gespeichert und kann weitergemalt werden. Eltern laden unter 🎮 Spiele → „Eigene Ausmalbilder“ ein Foto, eine Bilddatei oder eine PDF hoch (jede Seite wird ein Bild, bis 20 Seiten; mit „↻ Drehen“ lassen sich Bilder im Querformat drehen; PDF-Leser: pdf.js, Apache-2.0, in vendor/pdfjs); daraus werden automatisch schwarze Linien zum Ausmalen (nur für die Familie sichtbar).
 - **Pause/Weiter aus der Ferne:** Läuft auf einem Kindergerät ein Video, zeigt „Geräte gerade“ die Knöpfe ⏸️ Pause bzw. ▶️ Weiter. Weiter geht nur, solange noch Video-Zeit übrig ist.
