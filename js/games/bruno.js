@@ -1,6 +1,6 @@
 /* Bruno der Forscher – ein Jump-'n'-Run im Stil der 90er: 3 Leben, Extraleben, Checkpoint, GAME OVER.
  * Die Level entstehen aus festen Bausteinen mit festem Zufallsstartwert (jedes Level sieht immer gleich aus)
- * und sind so gebaut, dass jeder Sprung mit Brunos Sprungkraft machbar ist.
+ * und sind so gebaut, dass jeder Sprung mit Brunos Sprungkraft machbar ist (rechnet tests/15_bruno_wege.test.mjs nach).
  * Grafik: Kenney-Figuren und -Kacheln, Dinos aus dem „2D Dinosaur Set“ (alle CC0, siehe assets/CREDITS.md),
  * gezeichnet mit PixiJS (WebGL, ersatzweise Canvas). PixiJS und die Bilder werden erst beim Spielstart geladen. */
 'use strict';
@@ -8,7 +8,8 @@
 (() => {
   const H = 14;                       // Kacheln in der Höhe
   const STEP = 1 / 60;
-  const G = 0.022, JUMP = 0.43, MAXV = 0.105, FALL = 0.38;
+  const G = 0.022, JUMP = 0.46, MAXV = 0.105, FALL = 0.38;
+  const CUT = 1.6;                    // losgelassener Sprungknopf: so viel stärker zieht es Bruno nach unten
   const SOLID = new Set(['#', '=', '?', 'B']);
   const PER_LIFE = 25;                // so viele Knochen geben ein Extraleben
   const ASSETS = 'assets/games/bruno/';
@@ -45,6 +46,8 @@
       document.head.appendChild(s);
     }).then(async () => {
       const sheet = await PIXI.Assets.load(ASSETS + 'atlas.json');
+      // Bodenkacheln und Wasser einen Hauch kleiner ausschneiden, sonst scheinen an den Rändern Nachbarbilder durch
+      for (const [n, t] of Object.entries(sheet.textures)) if (/^(t_|i_(water|lava))/.test(n) && !t.trim && !t.rotate) { const f = t.frame; t.frame = new PIXI.Rectangle(f.x + 0.75, f.y + 0.75, f.width - 1.5, f.height - 1.5); }
       const bgs = await Promise.all([0, 1, 2, 3].map((i) => PIXI.Assets.load(`${ASSETS}bg${i}.jpg`)));
       return { tx: sheet.textures, bgs };
     });
@@ -314,7 +317,7 @@
       if (input.jumpEdge) { P.buf = 7; input.jumpEdge = false; }
       if (P.ground) P.coy = 6; else if (P.coy > 0) P.coy--;
       if (P.buf > 0) { P.buf--; if (P.coy > 0) { P.vy = -JUMP; P.coy = 0; P.buf = 0; P.on = null; sfx('jump'); fx.dust(P.x + P.w / 2, P.y + P.h, 4); } }
-      P.vy += G * (!input.jump && P.vy < 0 ? 2.2 : 1);
+      P.vy += G * (!input.jump && P.vy < 0 ? CUT : 1);
       P.vy = Math.min(FALL, P.vy);
       if (P.on) {
         const m = P.on;
@@ -421,18 +424,21 @@
           const top = !isG(x, y - 1);
           name = `t_${th.ground}` + (top ? (!isG(x - 1, y) && isG(x + 1, y) ? 'Left' : !isG(x + 1, y) && isG(x - 1, y) ? 'Right' : 'Mid') : 'Center');
         } else name = { '=': 'i_brickBrown', '?': 'i_boxItem', B: 'i_boxItem_disabled', '^': 'i_spikes' }[c];
+        if (/(Left|Right)$/.test(name) && isG(x, y + 1)) chunk(x, tileL).addChild(spr(`t_${th.ground}Center`, x, y + 0.5, 1, 0.5));   // Randkacheln sind unten rund: Erde dahinter
         const s = spr(name, x, y, 1, 1);
         chunk(x, tileL).addChild(s);
         if (c === '?' || c === 'B') blockSpr[x + ',' + y] = s;
       }
       // Wasser oder Lava in den Löchern
-      const liq = [];
+      const waves = new PIXI.Container();                     // alle Wellen gemeinsam, so bleibt die Oberfläche glatt
+      const wall = (x) => { let a = x, b = x; while (a > 0 && !solid(a, H - 1)) a--; while (b < width - 1 && !solid(b, H - 1)) b++; return Math.max(groundY(a), groundY(b)); };   // Grubenwand nur bis zum niedrigeren Rand
       for (let x = -2; x < width + 2; x++) {
         if (x >= 0 && x < width && solid(x, H - 1)) continue;
         if (x < 0 || x >= width) continue;
-        for (let y = H - 4; y < H; y++) { const b = spr(`t_${th.ground}Center`, x, y, 1, 1); b.tint = 0x6f6a66; liquidL.addChild(b); }   // dunkle Grubenwand
-        const top = spr(`i_${th.liquid}Top_high`, x, H - 1.5, 1, 1.02); liquidL.addChild(top, spr(`i_${th.liquid}`, x, H - 0.5, 1, 1.5)); liq.push(top);
+        for (let y = wall(x); y < H; y++) { const b = spr(`t_${th.ground}Center`, x, y, 1, 1); b.tint = 0x6f6a66; liquidL.addChild(b); }   // dunkle Grubenwand
+        waves.addChild(spr(`i_${th.liquid}`, x, H - 0.55, 1, 1.6), spr(`i_${th.liquid}Top_high`, x, H - 1.5, 1, 1));
       }
+      liquidL.addChild(waves);
       // Bäume, Büsche, Pilze auf freiem Boden
       for (let x = 1; x < width - 1; x++) {
         const y = groundY(x); if (y >= H || map[y][x] !== '#' || r() > 0.22) continue;
@@ -535,8 +541,7 @@
         const k0 = Math.floor((cam - 4) / CH), k1 = Math.floor((cam + viewW + 4) / CH);
         chunks.forEach((c) => { c.visible = c.k >= k0 && c.k <= k1; });
         // Wasser/Lava wogt
-        const hi = Math.floor(frame / 24) % 2 === 0;
-        liq.forEach((s, k) => { if (s.x < cam - 2 || s.x > cam + viewW + 2) { s.visible = false; return; } s.visible = true; s.texture = tx[`i_${th.liquid}Top_${(hi ^ (k % 2)) ? 'high' : 'low'}`]; });
+        waves.y = Math.sin(frame / 28) * 0.07;
         // angestoßene Kisten hüpfen
         for (const key in blockSpr) { const s = blockSpr[key]; if (s.bump) { s.bump--; s.y = Number(key.split(',')[1]) - Math.sin((s.bump / 10) * Math.PI) * 0.25; } }
         raftSpr.forEach((c, k) => c.position.set(movers[k].x, movers[k].y));
@@ -656,6 +661,6 @@
     worlds: THEMES.map((t, k) => ({ name: t.name, emoji: t.emoji, levels: LEVELS_PER_WORLD,
       desc: ['Erste Sprünge über Löcher und gemütliche Mini-Brontos.', 'Flinke Raptoren und Flugsaurier im Farnwald.', 'Wackelige Flöße übers Meer und Drei-Horn-Dinos.', 'Lava, Stacheln und der Stachel-Dino – nur für Profis!'][k] })),
     play,
-    _gen: genLevel, _load: loadAssets,
+    _gen: genLevel, _load: loadAssets, _phys: { G, JUMP, MAXV, FALL, CUT, H },
   });
 })();
