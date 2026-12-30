@@ -79,7 +79,7 @@ test('Neue Familie: Link öffnen, Name eingeben, eigene Einstellungen, Name nur 
     assert.equal((await tts('a'.repeat(250), mama.token)).h.get('x-kk-voice'), 'chirp'); const m = (await log()).length; await tts('b'.repeat(250), mama.token); assert.equal((await log()).length, m);
     assert.equal((await tts('b'.repeat(250), papa.token)).h.get('x-kk-voice'), 'chirp'); assert.equal((await tts('b'.repeat(250), mama.token)).h.get('x-kk-voice'), 'chirp', 'Vorhandenes gibt es weiter');
 
-    await page.evaluate(() => { settings.pinHash = 'x'; setParentTab('device'); show('parent'); }); await page.waitForSelector('[data-op="delete"]'); assert.equal(await page.locator('#op-panel').count(), 0);
+    await page.evaluate(() => { settings.pinHash = 'x'; setParentTab('device'); show('parent'); }); await page.waitForSelector('[data-op="delete"]'); assert.equal(await page.locator('#op-panel').count(), 0); assert.equal(await page.evaluate(() => apkFile()), 'kinderkino-freunde-1.5.apk');
     await page.fill('#child-name', 'Emma'); await page.locator('#child-name').blur(); assert.equal(await page.evaluate(() => settings.childName), 'Emma');
     await Promise.all([page.waitForEvent('load'), page.click('[data-op="delete"]')]); assert.ok(!(await login('mama@t.local')).token, 'Konto weg');
     const su = (await call('/api/collections/_superusers/auth-with-password', { method: 'POST', body: { identity: 'admin@test.local', password: 'adminadmin123' } })).d.token;
@@ -92,7 +92,7 @@ test('Betreiber-Bereich: Angaben, Kanäle speichern, Link teilen; Rechtsseite ze
   try {
     await page.evaluate(async (pw) => { await Sync.login('papa@t.local', pw); show('parent'); }, PW); await page.waitForSelector('[data-op="template"]');
     await page.evaluate(() => { settings.sources[1].enabled = false; saveSettings(); }); await sleep(1500); await page.click('[data-op="template"]'); await page.waitForFunction(() => Start.data.template.n === 1);
-    await page.click('[data-op="start"]'); await page.waitForFunction(() => Start.data.codes.length === 2); assert.match(decodeURIComponent(await page.locator('#op-panel a[href*="wa.me"]').first().getAttribute('href')), /#start=[A-Z2-9]{8}/);
+    await page.click('[data-op="start"]'); await page.waitForFunction(() => Start.data.codes.length === 2); assert.match(decodeURIComponent(await page.locator('#op-panel a[href*="wa.me"]').first().getAttribute('href')), /#start=[A-Z2-9]{8}[\s\S]*kinderkino-freunde-1\.5\.apk/); assert.equal(await page.evaluate(() => apkFile()), 'kinderkino-1.5.apk');
     if (SHOTS) { await page.locator('#op-panel').screenshot({ path: `${SHOTS}/familie-betreiber.png` }); await page.locator('#child-name').scrollIntoViewIfNeeded(); }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nichts ragt hinaus');
     await page.route('**/api/kk/legal', async (r) => r.fulfill({ json: (await call('/api/kk/legal')).d })); await page.goto(page.url().replace(/\?.*/, 'recht.html')); await page.waitForFunction(() => /Papa Beispiel/.test(document.body.textContent));

@@ -308,7 +308,7 @@
         <p class="hint">Ein Foto von einer Ausmalvorlage, eine Bilddatei oder eine PDF hochladen (jede Seite wird ein eigenes Bild) – Kinderkino macht daraus schwarze Linien zum Ausmalen.
           Am besten klappt es mit klaren, dunklen Umrissen auf hellem Papier. Nur eure Familie sieht die Bilder.</p>
         ${window.Native && Native.available && Native.status && Native.status.version && Native.status.version < '1.5'
-          ? `<p class="attention-text">In dieser App-Version (${esc(Native.status.version)}) öffnet sich beim Hochladen keine Bildauswahl. Bitte die App aktualisieren: im Browser <b>${esc(location.host)}/kinderkino-${APK_VERSION}.apk</b> öffnen – oder das Bild im Browser hochladen.</p>` : ''}
+          ? `<p class="attention-text">In dieser App-Version (${esc(Native.status.version)}) öffnet sich beim Hochladen keine Bildauswahl. Bitte die App aktualisieren: im Browser <b>${esc(location.host)}/${apkFile()}</b> öffnen – oder das Bild im Browser hochladen.</p>` : ''}
         ${Sync.loggedIn ? `<label class="btn primary mal-up">📷 Bild oder PDF hochladen<input type="file" accept="image/*,application/pdf,.pdf" data-malup hidden></label>` : '<p class="hint">Dafür braucht es ein Elternkonto.</p>'}
         ${mine.length ? `<div class="mal-own">${mine.map((c) => `<span class="mal-own-item" data-clip="${esc(c.id)}"><img alt="" data-malthumb="${esc(c.id)}"><small>${esc(c.text || '')}</small>
           <span class="mal-own-btns"><button class="btn small" data-act="mal-rot" aria-label="Drehen">↻ Drehen</button>

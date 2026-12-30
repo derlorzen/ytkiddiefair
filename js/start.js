@@ -23,7 +23,7 @@ const Start = {
 
   /* ---------- Betreiber ---------- */
   link: (code) => `${location.origin}/#start=${code}`,
-  text: (code) => `Hier ist dein Startlink für Kinderkino. Am besten gleich auf dem Tablet oder Handy öffnen, das dein Kind benutzt:\n${Start.link(code)}`,
+  text: (code) => `Hier ist dein Startlink für Kinderkino. Am besten gleich auf dem Tablet oder Handy öffnen, das dein Kind benutzt:\n${Start.link(code)}\n\nFür Android- und Fire-Tablets gibt es auch eine App:\n${location.origin}/kinderkino-freunde-${APK_VERSION}.apk\nBeim Anlegen des Kontos in der App diesen Start-Code eingeben: ${code}`,
   async send(body) { this.data = await Sync.pb.send('/api/kk/operator', body ? { method: 'POST', body } : { method: 'GET' }); this.draw(); },
   async render() {
     if (!$('#op-panel')) return;

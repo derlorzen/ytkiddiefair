@@ -4,6 +4,8 @@
 
 /** Aktuelle Android-App unter /kinderkino-<Version>.apk (downloads/). Bei neuer APK hier anpassen. */
 const APK_VERSION = '1.5';
+/** Die eigene Familie bekommt die Fassung mit Werbefilter, alle anderen die ohne. */
+const apkFile = () => `kinderkino-${Sync.opFamily ? '' : 'freunde-'}${APK_VERSION}.apk`;
 
 const Native = (() => {
   const ch = window.KinderkinoApp;       // moderne WebView: nur für unsere eigene Adresse freigegeben
