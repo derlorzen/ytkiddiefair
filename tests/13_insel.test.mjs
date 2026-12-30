@@ -106,3 +106,27 @@ test('Dino-Insel: zwei Geräte gleichen sich ohne Verlust ab', async () => {
     assert.equal(await b.page.evaluate(() => Object.keys(Insel._st().o).length), 3001); assert.deepEqual([...a.errors, ...b.errors], []);
   } finally { await a.browser.close(); await b.browser.close(); }
 });
+
+test('Dino-Insel: auf jedem Bildschirm verdeckt nichts etwas, und alles ist groß genug', async () => {
+  await Promise.all([[412, 915], [360, 740], [915, 412], [740, 360], [1280, 800]].map(async ([width, height]) => {
+    const { browser, page, errors } = await openApp({ settings: FREE, viewport: { width, height } }), at = `${width}×${height}`;
+    try {
+      await quiet(page); await open(page); await page.waitForTimeout(300);
+      const first = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, view = box(document.querySelector('.isl-view'));
+        const plots = [...document.querySelectorAll('[data-il^="plot:"]')].map(box), buttons = [...document.querySelectorAll('.isl-b, .isl-count button')].map(box), find = box(document.querySelector('[data-il="find"] circle'));
+        // Mitte jedes Bauplatzes wirklich antippbar?
+        const free = [...document.querySelectorAll('[data-il^="plot:"]')].every((p) => { const b = box(p); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('[data-il]') === p; });
+        return { n: plots.length, min: Math.min(...plots.map((p) => p.width)), covered: plots.filter((p) => buttons.some((b) => hit(p, b))).length, find: buttons.some((b) => hit(b, find)), inside: find.left >= view.left && find.right <= view.right && find.bottom <= view.bottom + 1, free };
+      });
+      assert.equal(first.n, 12); assert.ok(first.min >= 64, `${at}: Bauplatz nur ${first.min}px breit`); assert.equal(first.covered, 0, at + ': Knopf verdeckt Bauplatz'); assert.equal(first.find, false, at + ': Knopf verdeckt Fundstück'); assert.ok(first.inside, at + ': Fundstück ragt hinaus'); assert.ok(first.free, at + ': Bauplatz nicht antippbar');
+      const fits = (sel) => page.evaluate((sel) => { const c = document.querySelector('.isl-card').getBoundingClientRect(), l = [...document.querySelectorAll(sel)]; return l.length > 1 && c.top >= 0 && c.bottom <= innerHeight + 1 && l.every((e) => { const b = e.getBoundingClientRect(); return b.top >= c.top && b.bottom <= c.bottom && b.left >= c.left && b.right <= c.right; }); }, sel);
+      await tap(page, '[data-il="plot:0"]'); await page.waitForTimeout(450); assert.ok(await fits('[data-kind]'), at + ': Auswahl abgeschnitten'); await tap(page, '[data-isl-x]');
+      for (let k = 0; k < 6; k++) { await tap(page, '[data-isl="ask"]'); await page.waitForTimeout(450); assert.ok(await fits('.isl-modal .g-choice'), at + ': Antworten abgeschnitten'); await tap(page, '[data-isl-x]'); }
+      // Ein Stein mehr zeichnet nur die Baustelle neu, der Rest bleibt stehen
+      await tap(page, '[data-il="plot:0"]'); await tap(page, '[data-kind]'); await tap(page, '[data-kind].on');
+      assert.ok(await page.evaluate(() => { const a = document.querySelector('.il-svg'), other = document.querySelector('[data-il="plot:5"]'); document.querySelector('[data-il="site:0"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); return a.isConnected && other.isConnected; }), at + ': Szene springt beim Bauen');
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  }));
+});
