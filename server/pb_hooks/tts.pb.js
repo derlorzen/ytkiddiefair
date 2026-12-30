@@ -11,7 +11,8 @@ routerAdd("GET", "/api/kk/tts", (e) => {
   if (!(rate >= 0.7 && rate <= 1.3)) rate = 1;
   rate = Math.round(rate * 20) / 20;
   const want = q.get("v") === "chirp" ? "chirp" : "ramona";
-  const out = T.speak(want, text, rate);
+  const S = require(`${__hooks}/kk_start.js`), o = S.operator(), fam = S.ownerOf(e.auth);
+  const out = T.speak(want, text, rate, { owner: o && o.getString("owner") === fam ? "" : fam, personal: q.get("p") === "1" });
   if (!out) throw new InternalServerError("Sprachausgabe nicht verfügbar.");
   const h = e.response.header();
   h.set("X-KK-Voice", out.voice);
@@ -20,13 +21,14 @@ routerAdd("GET", "/api/kk/tts", (e) => {
   return e.blob(200, out.voice === "chirp" ? "audio/mpeg" : "audio/wav", $os.readFile(out.file));
 }, $apis.requireAuth("users"));
 
-// Zwischenspeicher klein halten (täglich): Ramona nach 60 Tagen löschen, Google-Sätze nach einem Jahr (neu erzeugen zählt dort)
+// Zwischenspeicher klein halten (täglich): Ramona nach 60 Tagen löschen, Google-Sätze erst, wenn sie
+// ein Jahr niemand gebraucht hat. Persönliches (Namen, eigene Texte) nach 30 Tagen
 cronAdd("kk_tts_cleanup", "17 3 * * *", () => {
   const dir = require(`${__hooks}/kk_tts.js`).cfg().dir;
   try {
     const day = 24 * 3600 * 1000;
     for (const f of $os.readDir(dir)) {
-      const keep = /\.(mp3|count)$/.test(f.name()) ? 365 : 60;
+      const keep = f.name().startsWith("p-") ? 30 : /\.(mp3|count)$/.test(f.name()) ? 365 : 60;
       if (f.info().modTime().unixMilli() < Date.now() - keep * day) $os.remove(dir + "/" + f.name());
     }
   } catch (_) {}

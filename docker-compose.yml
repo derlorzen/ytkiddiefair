@@ -14,6 +14,7 @@ services:
       # Optional: Vorlesestimme „Sulafat“ von Google (siehe README)
       - KK_GOOGLE_TTS_KEY=${KK_GOOGLE_TTS_KEY:-}
       - KK_GOOGLE_TTS_LIMIT=${KK_GOOGLE_TTS_LIMIT:-}
+      - KK_GOOGLE_TTS_FAMILY=${KK_GOOGLE_TTS_FAMILY:-}
       # Optional: Sicherung ins eigene Google Drive (siehe README)
       - KK_GOOGLE_CLIENT_ID=${KK_GOOGLE_CLIENT_ID:-}
       - KK_GOOGLE_CLIENT_SECRET=${KK_GOOGLE_CLIENT_SECRET:-}

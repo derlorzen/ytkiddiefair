@@ -203,6 +203,13 @@ function renderParent() {
     ${accountSummaryHtml()}
   </section>
 
+  <section class="panel">
+    <h2>🧒 Dein Kind</h2>
+    <div class="row"><label for="child-name">Vorname</label><input class="field" id="child-name" style="width:auto;flex:1 1 160px" data-set="childName" maxlength="20" value="${esc(s.childName)}" placeholder="z. B. Mia" autocomplete="off"></div>
+    <p class="hint">Damit begrüßt und lobt die App dein Kind, und das Dino-Spiel heißt danach. Bei der Stimme Sulafat wird der Name zum Sprechen an Google geschickt. Das Feld darf leer bleiben.</p>
+  </section>
+
+  ${Sync.op ? '<section class="panel" id="op-panel"><h2>🚀 Andere Familien</h2><p class="hint">Lade …</p></section>' : ''}
   ${Sync.loggedIn ? '<section class="panel" id="family-panel"><h2>👨‍👩‍👦 Eltern in dieser Familie</h2><p class="hint">Lade …</p></section>' : ''}
   ${Sync.loggedIn ? '<section class="panel" id="backup-panel"><h2>💾 Datensicherung</h2><p class="hint">Lade …</p></section>' : ''}
 
@@ -223,7 +230,7 @@ function renderParent() {
   </section>` : ''}
 
   ${Native.available ? '<section class="panel" id="native-panel"><h2>📱 Kinderkino-App auf diesem Gerät</h2><p class="hint">Lade …</p></section>' : ''}
-  ${!Native.available && /Android/i.test(navigator.userAgent) ? `<section class="panel">
+  ${!Native.available && Sync.opFamily && /Android/i.test(navigator.userAgent) ? `<section class="panel">
     <h2>📲 Kinderkino als Android-App</h2>
     <p class="hint">Die App filtert YouTube-Werbung und hält dein Kind in Kinderkino (Kiosk-Modus). Läuft auch auf Fire-Tablets und Fire TV.</p>
     <a class="btn primary" href="kinderkino-${APK_VERSION}.apk" download>App herunterladen (Version ${APK_VERSION})</a>
@@ -242,6 +249,7 @@ function renderParent() {
   </section>`}`)}`;
   renderToday();
   renderFamily();
+  Start.render();
   Backup.render();
   renderClipsPanel();
   if (window.MalParent) MalParent.render();
@@ -453,7 +461,8 @@ function accountSummaryHtml() {
       <label class="switch"><input type="radio" name="role" data-act="role" value="parent" ${device.role === 'parent' ? 'checked' : ''}> 📱 Dieses Gerät gehört mir (Eltern)</label>
     </div>
     <p class="hint">Auf dem Eltern-Gerät öffnet sich direkt der Elternbereich (ohne PIN) und du bekommst die Anfragen deines Kindes.</p>
-    <div class="row"><button class="btn" data-act="sync-now">🔄 Jetzt abgleichen</button><button class="btn danger" data-act="logout">Abmelden</button></div>`;
+    <div class="row"><button class="btn" data-act="sync-now">🔄 Jetzt abgleichen</button><button class="btn danger" data-act="logout">Abmelden</button></div>
+    <p class="hint"><a href="recht.html" target="_blank" rel="noopener">Impressum und Datenschutz</a>${Sync.op ? '' : ' · <button class="link" data-op="delete">Konto löschen</button>'}</p>`;
 }
 
 /* ================================================================
@@ -612,6 +621,7 @@ parentBody.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ptab) return setParentTab(b.dataset.ptab);
   if (b.dataset.bk) return Backup.onClick(b);
+  if (b.dataset.op) return Start.onClick(b);
   if (b.dataset.native) {
     const n = b.dataset.native;
     if (n === 'removeDeviceOwner' && !confirm('Geräteinhaber-Rechte entfernen? Danach ist nur noch die einfache Bildschirm-Fixierung möglich.')) return;
@@ -944,7 +954,9 @@ function renderAccount() {
     ${server}
     <form id="acc-form" class="acc-form" autocomplete="on">
       <input class="field" id="acc-email" type="email" placeholder="E-Mail" autocomplete="email" required value="${esc(Sync.lostLogin && Sync.lostLogin !== "?" ? Sync.lostLogin : "")}">
+      ${reg ? Start.fieldsHtml() : ''}
       <input class="field" id="acc-pass" type="password" placeholder="Passwort (mind. 8 Zeichen)" minlength="8" autocomplete="${reg ? 'new-password' : 'current-password'}" required>
+      ${reg ? Start.consentHtml() : ''}
       <button class="btn primary big" type="submit">${reg ? 'Konto erstellen' : 'Anmelden'}</button>
     </form>
     <p class="acc-msg" id="acc-msg"></p>
@@ -999,13 +1011,15 @@ $('#account-body').addEventListener('submit', async (e) => {
   }
   const email = $('#acc-email').value.trim(); const pass = $('#acc-pass').value;
   try {
-    if (accountMode === 'register') await Sync.register(email, pass); else await Sync.login(email, pass);
+    if (accountMode === 'register') await Sync.register(email, pass, Start.values()); else await Sync.login(email, pass);
     msg.textContent = '';
     toast('Angemeldet ✔ – Einstellungen werden abgeglichen');
     renderAccount();
   } catch (err) {
     const d = err?.response?.data || {};
-    if (d.email) msg.textContent = 'Diese E-Mail ist ungültig oder schon vergeben.';
+    if (accountMode === 'register' && err.status === 400 && !d.email && !d.password) msg.textContent = err.response?.message || 'Das hat nicht geklappt.';
+    else if (err.status === 429) msg.textContent = err.response?.message || 'Zu viele Versuche. Bitte später noch einmal.';
+    else if (d.email) msg.textContent = 'Diese E-Mail ist ungültig oder schon vergeben.';
     else if (d.password) msg.textContent = 'Das Passwort muss mindestens 8 Zeichen haben.';
     else if (err.status === 400) msg.textContent = 'E-Mail oder Passwort stimmt nicht.';
     else msg.textContent = 'Keine Verbindung zum Server.';
@@ -1041,7 +1055,7 @@ async function openInviteLink() {
   if (settings.pinHash && !Sync.loggedIn && !(await askPin('Einladung annehmen', 'Bitte Eltern-PIN dieses Geräts eingeben.'))) return;
   inviteFromLink = m[1].toUpperCase(); accountMode = 'join'; show('account');
 }
-window.addEventListener('hashchange', openInviteLink);
+window.addEventListener('hashchange', () => { openInviteLink(); Start.openLink(); });
 
 (async function boot() {
   // Sofort lokal starten, Server im Hintergrund verbinden
@@ -1051,7 +1065,7 @@ window.addEventListener('hashchange', openInviteLink);
   else if (Sync.loggedIn && device.role === 'parent' && screen === 'home') show('parent');
   else rerender();
   refreshAll();
-  openInviteLink();
+  openInviteLink(); Start.openLink();
 })();
 
 window.addEventListener('online', () => refreshAll());

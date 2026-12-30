@@ -510,3 +510,6 @@ textarea.field.ct-text { width: 100%; font-family: inherit; font-size: 18px; lin
 .perm { background: var(--bg); border-radius: 99px; padding: 4px 12px; font-weight: 700; font-size: 15px; }
 .perm.granted { background: #e3f6ea; color: #1d6b3e; }
 .perm.denied { background: #fde6e4; color: #a12d22; }
+.consent { text-align: left; font-size: 15px; line-height: 1.4; align-items: flex-start; }
+#op-imprint { width: 100%; min-height: 110px; }
+#op-panel .invite-box + .invite-box, #op-panel .invite-box + .row { margin-top: 14px; }

@@ -19,11 +19,20 @@ const Speech = {
     this.voice = vs.find((v) => /de-DE/i.test(v.lang) && /Google|Anna|Petra|Helena|Katja|Marlene/i.test(v.name)) || vs[0] || null;
     return this.voice;
   },
-  say(text, { rate = 0.92 } = {}) {
+  /** Vorname des Kindes (Elternbereich) oder ''. */
+  get childName() { return String(settings.childName || '').trim(); },
+  /** Enthält der Satz etwas Persönliches (Name, eigene Texte)? Das liegt auf dem Server getrennt und nur kurz. */
+  personal(t) {
+    const words = t.toLowerCase().split(/[^\p{L}\p{N}]+/u), has = (w) => !!w && String(w).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).every((x) => words.includes(x));   // ganze Wörter: „Ben“ steckt nicht in „geben“
+    return has(this.childName) || (t.length < 40 && (settings.traceWords || []).some(has)) || Object.values(settings.clipTexts || {}).flat().some((x) => this.clean(x) === t);
+  },
+  /** name: true → vorher den Namen des Kindes sagen (eigener Ton, der Satz selbst bleibt für alle Familien gleich). */
+  say(text, { rate = 0.92, name = false } = {}) {
     if (!text || settings.gameSpeech === false) return;
     this.seq++;
-    if (this.useServer()) return this.server(text, rate, this.seq);
-    this.device(text, rate);
+    const lead = name && this.childName ? this.childName + '!' : '';
+    if (this.useServer()) return this.server(text, rate, this.seq, lead);
+    this.device((lead ? lead + ' ' : '') + text, rate);
   },
   /** Vorlesen und danach weitermachen. Wird inzwischen etwas anderes gesagt, entfällt cb. */
   endAt: 0,
@@ -65,7 +74,7 @@ const Speech = {
     const ctx = Sfx.audio(); if (!ctx) throw new Error('kein Audio');
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), v === 'chirp' ? 8000 : 4000);
     try {
-      const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}&v=${v}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
+      const res = await fetch(`${Sync.url}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}&v=${v}${this.personal(t) || t === this.clean(voiceText) ? '&p=1' : ''}`, { headers: { Authorization: Sync.pb.authStore.token }, signal: ctl.signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const buf = await ctx.decodeAudioData(await res.arrayBuffer()), used = res.headers.get('X-KK-Voice') || 'ramona';
       if (used === v) this.bufs.set(key, buf);     // Ersatzstimme nicht merken
@@ -89,26 +98,28 @@ const Speech = {
     t = setTimeout(look, ms); return () => clearTimeout(t);
   },
   /** Liefert die Stimme, die wirklich gesprochen hat ('chirp', 'ramona' oder 'device'). */
-  async server(text, rate, seq) {
+  async server(text, rate, seq, lead = '') {
     const t = this.clean(text); if (!t) return;
     this.endAt = Infinity;                         // steht erst fest, wenn der Ton geladen ist
     try {
-      const { buf, used } = await this.load(t, rate), ctx = Sfx.audio();
+      const [{ buf, used }, first] = await Promise.all([this.load(t, rate), lead ? Promise.resolve(this.load(lead, rate)).catch(() => null) : null]), ctx = Sfx.audio();
+      const pre = first && first.used === used ? first.buf : null, wait = pre ? pre.duration + 0.05 : 0;   // Name nur mit derselben Stimme
       if (seq !== this.seq) return;                // inzwischen etwas anderes gesagt oder gestoppt
       this.stopServer(); this.web('', rate);       // laufende Gerätestimme beenden
-      const src = ctx.createBufferSource(); const g = ctx.createGain();
-      g.gain.value = 1.0; src.buffer = buf; src.connect(g).connect(Sfx.out(ctx));
-      if (typeof Music !== 'undefined') Music.duck(buf.duration * 1000 + 300);
-      src.start(); this.src = src; this.endAt = Date.now() + buf.duration * 1000 + 150;
+      const g = ctx.createGain(); g.gain.value = 1.0; g.connect(Sfx.out(ctx));
+      const node = (b) => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); return s; }, src = node(buf);
+      this.pre = pre ? node(pre) : null; if (this.pre) this.pre.start();
+      if (typeof Music !== 'undefined') Music.duck((wait + buf.duration) * 1000 + 300);
+      src.start(wait ? ctx.currentTime + wait : 0); this.src = src; this.endAt = Date.now() + (wait + buf.duration) * 1000 + 150;
       src.onended = () => { if (this.src === src) this.src = null; };
       return used;
     } catch (err) {
       if (seq !== this.seq) return;
       this.failUntil = Date.now() + 60000;         // eine Minute lang Gerätestimme, dann neu versuchen
-      this.device(text, rate); return 'device';
+      this.device((lead ? lead + ' ' : '') + text, rate); return 'device';
     }
   },
-  stopServer() { try { this.src && this.src.stop(); } catch { /* schon zu Ende */ } this.src = null; },
+  stopServer() { for (const s of [this.pre, this.src]) try { s && s.stop(); } catch { /* schon zu Ende */ } this.pre = this.src = null; },
   web(text, rate) {
     if (!('speechSynthesis' in window)) return;
     try {
@@ -558,15 +569,21 @@ const GameKit = {
     this.stopGame(); this.current = g; this.mode = 'select'; this.winsInRow = 0;
     show('game');
     if (g.direct) return this.startLevel(0);   // ohne Auswahl, spricht selbst
-    say(g.title + '. ' + g.about + (g.endless ? ' ' + (g.chooseSay || 'Such dir aus, womit du anfängst.') : ' Tippe auf ein gelbes Feld mit einer Zahl, dann geht es los.'));
+    say((g.sayTitle || g.title) + '. ' + g.about + (g.endless ? ' ' + (g.chooseSay || 'Such dir aus, womit du anfängst.') : ' Tippe auf ein gelbes Feld mit einer Zahl, dann geht es los.'));
   },
   render() {
     if (screen === 'games') return this.renderHub();
     if (screen === 'game' && this.mode === 'select') return this.renderSelect();
   },
 
+  /** Einmal am Tag mit Namen begrüßen (falls es keinen Eltern-Clip dafür gibt). */
+  greet() {
+    if (!Speech.childName || store.get('kk.greet', '') === todayKey()) return;
+    store.set('kk.greet', todayKey()); say('Schön, dass du da bist! Was möchtest du spielen?', { name: true });
+  },
+
   renderHub() {
-    if (window.Clips) setTimeout(() => { if (screen === 'games') Clips.daily('hello'); }, 600);
+    if (window.Clips) setTimeout(() => { if (screen === 'games' && !Clips.daily('hello')) this.greet(); }, 600);
     const list = this.enabledGames();
     $('#games-grid').innerHTML = list.map((g) => {
       const st = this.totalStars(g.id); const max = g.total * 3;
@@ -695,7 +712,7 @@ const GameKit = {
     $('#win-next').classList.toggle('primary', !pause);
     $('#game-win').hidden = false;
     const line = $('#win-title').textContent + ' ' + (stars === 3 ? 'Drei Sterne!' : stars === 2 ? 'Zwei Sterne.' : 'Ein Stern.') + (pause ? ' ' + $('#win-text').textContent.replace('🧃', '') : '');
-    if (window.Clips) Clips.play('praise', { gap: 0, then: () => { if (!$('#game-win').hidden) say(line); } }); else say(line);
+    if (window.Clips) Clips.play('praise', { gap: 0, then: () => { if (!$('#game-win').hidden) say(line, { name: stars === 3 }); } }); else say(line, { name: stars === 3 });
     setTimeout(() => (pause ? $('#win-pause') : last ? $('#win-again') : $('#win-next')).focus(), 50);
   },
 

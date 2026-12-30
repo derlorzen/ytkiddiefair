@@ -1,4 +1,4 @@
-/* Bruno der Forscher – ein Jump-'n'-Run im Stil der 90er: 3 Leben, Extraleben, Checkpoint, GAME OVER.
+/* Im Dino-Land (früher „Bruno der Forscher“, trägt jetzt den Namen des Kindes) – ein Jump-'n'-Run im Stil der 90er: 3 Leben, Extraleben, Checkpoint, GAME OVER.
  * Die Level entstehen aus festen Bausteinen mit festem Zufallsstartwert (jedes Level sieht immer gleich aus)
  * und sind so gebaut, dass jeder Sprung mit Brunos Sprungkraft machbar ist (rechnet tests/15_bruno_wege.test.mjs nach).
  * Grafik: Kenney-Figuren und -Kacheln, Dinos aus dem „2D Dinosaur Set“ (alle CC0, siehe assets/CREDITS.md),
@@ -182,7 +182,7 @@
     stage.innerHTML = `<div class="bruno-wrap">
       <div class="bruno-hud"><span class="b-lives"></span><span class="b-meat"></span><span class="b-cp"></span></div>
       <div class="arcade-main"><canvas></canvas>
-        <div class="bruno-load"><div><span class="bl-spin">🧭</span><p>Bruno packt seinen Rucksack …</p></div></div>
+        <div class="bruno-load"><div><span class="bl-spin">🧭</span><p>Der Rucksack wird gepackt …</p></div></div>
         <div class="arcade-over" hidden><div><h2>GAME OVER</h2><p></p><button class="btn big primary" data-b="again">↻ Nochmal</button></div></div></div>
       <div class="bruno-pad"><div><button data-p="left" aria-label="Links">${PADI.left}</button><button data-p="right" aria-label="Rechts">${PADI.right}</button></div>
         <div><button data-p="jump" aria-label="Springen">${PADI.jump}</button></div></div></div>`;
@@ -341,7 +341,7 @@
       for (const m of meat) if (!m.taken && overlap(P, { x: m.x + 0.2, y: m.y + 0.2, w: 0.6, h: 0.6 })) { m.taken = true; addMeat(m.x + 0.5, m.y + 0.5); }
       for (const it of items) {
         it.t++;
-        if (!it.taken && overlap(P, { x: it.x, y: it.y, w: 0.8, h: 0.8 })) { it.taken = true; shield = true; sfx('up'); fx.sparkle(it.x + 0.4, it.y + 0.4); hud(); api.say('Ein Schutzhelm! Jetzt hält Bruno einen Zusammenstoß aus.'); }
+        if (!it.taken && overlap(P, { x: it.x, y: it.y, w: 0.8, h: 0.8 })) { it.taken = true; shield = true; sfx('up'); fx.sparkle(it.x + 0.4, it.y + 0.4); hud(); api.say('Ein Schutzhelm! Jetzt macht dir ein Zusammenstoß nichts aus.'); }
       }
       // Checkpoint
       if (LV.cp && !cpOn && P.x > LV.cp.x - 0.2) { cpOn = true; sfx('good'); fx.confetti(LV.cp.x + 0.5, LV.cp.y - 1.2, 14); api.say('Checkpoint!'); hud(); }
@@ -351,7 +351,7 @@
         fx.confetti(LV.goal.x + 0.8, LV.goal.y - 2.5, 40);
         const share = meatTotal ? got / meatTotal : 1;
         const stars = 1 + (share >= 0.8 ? 1 : 0) + (deaths === 0 ? 1 : 0);
-        api.say(stars === 3 ? 'Geschafft! Alles gesammelt und kein Leben verloren!' : 'Bruno ist am Forscherzelt!');
+        api.say(stars === 3 ? 'Geschafft! Alles gesammelt und kein Leben verloren!' : 'Geschafft! Du bist am Forscherzelt!');
         setTimeout(() => { if (!dead) api.win(stars); }, 1600);
         return;
       }
@@ -386,9 +386,9 @@
 
     function gameOver() {
       state = 'over'; sfx('over'); Music.stop();
-      over.querySelector('p').textContent = `Bruno hat keine Leben mehr. Du hattest ${got} von ${meatTotal} Knochen.`;
+      over.querySelector('p').textContent = `Keine Leben mehr. Du hattest ${got} von ${meatTotal} Knochen.`;
       over.hidden = false;
-      api.say('Game Over! Bruno hat keine Leben mehr. Probier es nochmal!');
+      api.say('Game Over! Du hast keine Leben mehr. Probier es nochmal!');
       setTimeout(() => over.querySelector('button').focus(), 30);
     }
 
@@ -638,11 +638,11 @@
       R.fit(); loadEl.hidden = true; last = 0; acc = 0;
     }).catch(() => {
       if (dead) return;
-      loadEl.innerHTML = '<div><p>Die Bilder für Bruno konnten nicht geladen werden. Ist das Internet an?</p><button class="btn big primary">↻ Nochmal versuchen</button></div>';
+      loadEl.innerHTML = '<div><p>Die Bilder konnten nicht geladen werden. Ist das Internet an?</p><button class="btn big primary">↻ Nochmal versuchen</button></div>';
       loadEl.querySelector('button').onclick = () => api.restart();
     });
-    const intro = `${th.name}, Level ${LV.d + 1}. Lauf mit Bruno zum Forscherzelt! Sammle die Dino-Knochen und spring auf die Dinos.` + (th.enemies.includes('stego') ? ' Aber Vorsicht: Auf den lila Stachel-Dino darfst du nicht springen!' : '');
-    const how = li === 0 ? ' Mit den Pfeilen links und rechts läuft Bruno. Mit dem großen Knopf rechts springt er. Die Kisten mit dem Ausrufezeichen kannst du von unten anstoßen, da steckt etwas drin. Die Fahne ist ein Checkpoint: Wenn du hinfällst, geht es dort weiter.' : '';
+    const intro = `${th.name}, Level ${LV.d + 1}. Lauf zum Forscherzelt! Sammle die Dino-Knochen und spring auf die Dinos.` + (th.enemies.includes('stego') ? ' Aber Vorsicht: Auf den lila Stachel-Dino darfst du nicht springen!' : '');
+    const how = li === 0 ? ' Mit den Pfeilen links und rechts läufst du. Mit dem großen Knopf rechts springst du. Die Kisten mit dem Ausrufezeichen kannst du von unten anstoßen, da steckt etwas drin. Die Fahne ist ein Checkpoint: Wenn du hinfällst, geht es dort weiter.' : '';
     api.say(intro + how);
     api.setHint('⭐ Zelt erreicht · ⭐ fast alle Knochen · ⭐ kein Leben verloren');
 
@@ -656,9 +656,9 @@
   }
 
   GameKit.register({
-    id: 'bruno', title: 'Bruno der Forscher', emoji: '🧭', color: '#2ec4b6', learning: false, music: 'bruno', sounds: 'bruno',
+    id: 'bruno', sayTitle: 'Im Dino-Land', get title() { return Speech.childName ? `${Speech.childName} im Dino-Land` : 'Im Dino-Land'; }, emoji: '🧭', color: '#2ec4b6', learning: false, music: 'bruno', sounds: 'bruno',
     short: 'Durchs Dino-Land springen – mit 3 Leben wie früher',
-    about: 'Bruno erforscht das Dino-Land. Lauf und spring durch vier Welten, du hast drei Leben. Sammle Dino-Knochen für Extraleben!',
+    about: 'Hier erforschst du das Dino-Land. Lauf und spring durch vier Welten, du hast drei Leben. Sammle Dino-Knochen für Extraleben!',
     worlds: THEMES.map((t, k) => ({ name: t.name, emoji: t.emoji, levels: LEVELS_PER_WORLD,
       desc: ['Erste Sprünge über Löcher und gemütliche Mini-Brontos.', 'Flinke Raptoren und Flugsaurier im Farnwald.', 'Wackelige Flöße übers Meer und Drei-Horn-Dinos.', 'Lava, Stacheln und der Stachel-Dino – nur für Profis!'][k] })),
     play,

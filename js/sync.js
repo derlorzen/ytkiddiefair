@@ -76,7 +76,7 @@ const Sync = {
     // Abgelaufene Anmeldung merken, damit der Elternbereich darauf hinweisen kann
     if (!this.pb.authStore.isValid && this.pb.authStore.token) this.noteLostLogin();
     if (this.pb.authStore.isValid) await this.refreshAuth(true);
-    if (this.loggedIn) await this.start();
+    if (this.loggedIn) await this.start(); else await this.loadServerConfig();
   },
 
   /** Läuft die App direkt aus PocketBase (pb_public)? Dann ist der Server dieselbe Adresse. */
@@ -108,8 +108,9 @@ const Sync = {
   },
 
   /* ---------- Konto ---------- */
-  async register(email, password) {
-    await this.pb.collection('users').create({ email, password, passwordConfirm: password });
+  async register(email, password, { start = '', childName = '' } = {}) {
+    await this.pb.collection('users').create({ email, password, passwordConfirm: password, ...(start ? { start } : {}) });
+    this.fresh = { childName };                    // neue Familie: beginnt mit der Vorlage (bootstrapFamily)
     return this.login(email, password);
   },
 
@@ -180,6 +181,12 @@ const Sync = {
     await this.pb.collection('users').authRefresh();
   },
 
+  /** Konto mit allen Daten der Familie löschen. */
+  async deleteAccount() {
+    await this.pb.collection('users').delete(this.userId);
+    await this.logout();
+  },
+
   async resetPassword(email) {
     await this.pb.collection('users').requestPasswordReset(email);
   },
@@ -200,12 +207,13 @@ const Sync = {
   /** Fähigkeiten des Servers abfragen (z. B. zentraler YouTube-Schlüssel). */
   youtubeProxy: store.get('kk.ytProxy', false),
   tts: store.get('kk.tts', false),
+  signup: 'open', op: false, opFamily: false, fresh: null,   // Registrierung offen oder nur per Startlink; Betreiber?
   chirp: false,                                   // Google-Stimme auf dem Server eingerichtet?
   async loadServerConfig() {
     try {
       const c = await this.pb.send('/api/kk/config', { method: 'GET' });
       this.youtubeProxy = !!(c && c.youtube);
-      this.tts = !!(c && c.tts); this.chirp = !!(c && c.chirp);
+      this.tts = !!(c && c.tts); this.chirp = !!(c && c.chirp); this.signup = (c && c.signup) || 'open'; this.op = !!(c && c.op); this.opFamily = !!(c && c.opFamily);
     } catch { this.youtubeProxy = false; this.tts = false; }
     store.set('kk.tts', this.tts);
     store.set('kk.ytProxy', this.youtubeProxy);
@@ -220,6 +228,7 @@ const Sync = {
 
     const serverHasData = fam && fam.settings && (fam.settings.pinHash || (fam.settings.sources || []).length);
     if (!serverHasData) {
+      if (this.fresh) await this.applyTemplate(this.fresh);
       const body = { owner: this.ownerId, settings };
       fam = fam ? await this.pb.collection('families').update(fam.id, { settings }) : await this.pb.collection('families').create(body);
       this.setBase(fam.settings); this.setDirty(false);
@@ -231,6 +240,20 @@ const Sync = {
     }
     this.familyId = fam.id; store.set('kk.familyId', fam.id);
     this.settingsStamp = fam.updated; store.set('kk.settingsStamp', fam.updated);
+  },
+
+  /** Neue Familie: Kanäle der Vorlage, Name des Kindes, Google-Stimme (falls eingerichtet). Eigene Kanäle bleiben. */
+  async applyTemplate({ childName }) {
+    this.fresh = null;
+    if (childName) settings.childName = childName;
+    if (this.chirp && !settings.voice) settings.voice = 'chirp';
+    if (!settings.sources.length) {
+      try {
+        const t = await this.pb.send('/api/kk/vorlage', { method: 'GET' });
+        settings.sources = t.sources || []; settings.hiddenVideos = t.hiddenVideos || {}; settings.hideShorts = t.hideShorts !== false;
+      } catch (e) { console.warn('Vorlage', e); }
+    }
+    store.set('kk.settings', settings);
   },
 
   setBase(s) { this.base = s ? cloneJson(s) : null; store.set('kk.settingsBase', this.base); },

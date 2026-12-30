@@ -6,7 +6,9 @@
 // Für die App: Ist ein zentraler Schlüssel hinterlegt?
 routerAdd("GET", "/api/kk/config", (e) => {
   const v = require(`${__hooks}/kk_tts.js`).available();
-  return e.json(200, { youtube: !!$os.getenv("YT_API_KEY"), tts: v.ramona || v.chirp, chirp: v.chirp });
+  const S = require(`${__hooks}/kk_start.js`), o = S.operator();
+  return e.json(200, { youtube: !!$os.getenv("YT_API_KEY"), tts: v.ramona || v.chirp, chirp: v.chirp, signup: S.signup(),
+    op: S.isOperator(e.auth), opFamily: !!(e.auth && o && S.ownerOf(e.auth) === o.getString("owner")) });
 });
 
 routerAdd("GET", "/api/kk/yt/{endpoint}", (e) => {

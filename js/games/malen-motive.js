@@ -32,7 +32,7 @@ const MalMotive = (() => {
   const ground = (y = 340) => `<path d="M0 ${y} Q200 ${y - 22} 400 ${y} L400 400 L0 400Z"/>`;
 
   const M = [
-    { id: 'dino', name: 'Bruno der Dino', emoji: '🦖', art: () => ground() + sun(70, 70, 32)
+    { id: 'dino', name: 'Der kleine Dino', emoji: '🦖', art: () => ground() + sun(70, 70, 32)
       + `<path d="M150 190 L160 158 L180 182Z"/><path d="M178 175 L192 145 L208 172Z"/><path d="M206 170 L222 142 L236 172Z"/>`
       + `<path d="M150 262 Q60 272 26 226 Q90 250 160 228Z"/>`
       + `<rect x="160" y="268" width="36" height="74" rx="14"/><rect x="226" y="268" width="36" height="74" rx="14"/>`

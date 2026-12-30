@@ -77,7 +77,13 @@ in `config.js` eintragen oder beim Anmelden in der App angeben.
   von Hand geht es über Anmeldeseite → „Ich habe einen Einladungscode“. Jeder hat eigene E-Mail und Passwort,
   beide sehen dieselbe Familie; bei Freigaben steht, wer bestätigt hat. Das Hauptkonto kann Eltern wieder entfernen.
 - **Registrierung:** Mit `KK_MAX_USERS=1` ist sie nach dem ersten Elternkonto automatisch geschlossen
-  (`server/pb_hooks/signup_limit.pb.js`). Weitere Konten kann der Admin unter `/_/` anlegen.
+  (`server/pb_hooks/signup_limit.pb.js`). Weitere Familien kommen nur mit einem Startlink dazu.
+- **Andere Familien:** Das erste Elternkonto ist der Betreiber und sieht unter ⚙️ Gerät & Konto den Bereich
+  „Andere Familien“: Anbieterangaben eintragen (erscheinen auf `recht.html`), eigene Kanäle als Start-Kanäle speichern
+  und Startlinks erstellen (begrenzte Plätze, 14 Tage gültig). Playlists, Einzelvideos, Schlüssel und PIN werden nie weitergegeben.
+  Der Text in `recht.html` ist ein Entwurf und keine Rechtsberatung.
+- **Schutz vor Massenanfragen:** Die Migration `1767600000_start.js` schaltet die Anfragebegrenzung von PocketBase ein und liest die
+  Besucher-Adresse aus `X-Forwarded-For` (letzter Eintrag). Der Server muss deshalb hinter genau einem Proxy laufen, z. B. dem von Coolify.
 - **E-Mail-Versand** (für „Passwort vergessen“) unter *Settings → Mail settings* einrichten.
 - **Backups:** Ordner `pb_data` sichern oder die Backup-Funktion in der Admin-Oberfläche nutzen.
 
@@ -110,7 +116,9 @@ ganzen Servers (Ordner `pb_data`, z. B. über die Backup-Funktion im PocketBase-
 2. „Anmeldedaten“ → „API-Schlüssel“ erstellen und auf die Cloud Text-to-Speech API beschränken.
 3. In Coolify `KK_GOOGLE_TTS_KEY` setzen und neu deployen. Danach unter 🎮 Spiele → Stimme „Sulafat“ wählen.
 
-Jeder Satz wird einmal erzeugt und ein Jahr zwischengespeichert. `KK_GOOGLE_TTS_LIMIT` begrenzt die Zeichen je Kalendermonat
+Jeder Satz wird einmal erzeugt und dann für alle Familien genutzt; gelöscht wird er erst, wenn ihn ein Jahr niemand braucht.
+Der Name des Kindes und eigene Texte liegen getrennt und werden nach 30 Tagen gelöscht. `KK_GOOGLE_TTS_FAMILY` begrenzt neue Zeichen je
+Familie und Monat (Standard 60000, gilt nicht für den Betreiber). `KK_GOOGLE_TTS_LIMIT` begrenzt die Zeichen je Kalendermonat
 (Standard 900000, bei Google ist 1 Mio. frei); danach, ohne Schlüssel oder bei Fehlern spricht Ramona. Die vorgelesenen Texte gehen
 an Google, der Schlüssel bleibt auf dem Server. Andere Stimme: `KK_GOOGLE_TTS_VOICE`.
 
@@ -199,7 +207,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 | 🔢 **Zahlenzauber** | Zählen, Plus und Minus bis 20, Zahlenhäuser, Rechenpyramiden, Waage, Geld, Teilen | 40 |
 | 🔤 **Buchstabenland** | Alle Buchstaben kennenlernen, nachspuren, Anlaute hören, Wörter legen und lesen | 45 |
 | 🧱 **Klotzkiste** | Endlos-Spiel: fallende Klötze drehen und Reihen füllen. Zwei Startarten (kleine Klötze aus drei Steinen, später kommen große dazu; oder gleich alle großen). Mit jeder Stufe wird es schneller. Für volle Reihen, mehrere Reihen auf einmal und Edelsteine gibt es Sterne, die als Bilder gezeigt werden (10 kleine = 1 großer Stern, 100 = Pokal) und sich auf einem Sternenkonto sammeln. | endlos |
-| 🧭 **Bruno der Forscher** | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
+| 🧭 **… im Dino-Land** (mit dem Namen des Kindes) | Jump 'n' Run durchs Dino-Land: vier Welten, fünf Dino-Arten als Gegner, 3 Leben, Extraleben, Checkpoint und echtes Game Over | 32 |
 | 🦉 **Eulen-Wache** | Aufmerksamkeit und Impulskontrolle: Nachts schauen Tiere aus Löchern, das gesuchte schnell antippen, die anderen in Ruhe lassen. Mit der Zeit mehr Löcher, mehr Tiere gleichzeitig, neue Tiere, Regelwechsel und „alle, die fliegen/schwimmen“. 5 Herzen, Sterne wie in der Klotzkiste. Zwei Startarten (Anfang / Eulen-Profi) | endlos |
 | 🚂 **Merk-Zug** | Arbeitsgedächtnis: Tiere im Zug merken – vorwärts, fehlendes Tier, nach Wagenfarbe, rückwärts; Länge passt sich an | 30 |
 | 🕵️ **Logik-Detektiv** | Schlussfolgern: Bild-Hinweise anhören und Tiere in Häuser setzen (genau eine Lösung) | 32 |
@@ -222,7 +230,7 @@ den Routern. Dann braucht es einen TURN-Server, den man in Coolify einträgt:
 - **Leise Schnecke:** Die Schnecke langsam den Weg entlangführen; wer hetzt, bei dem versteckt sie sich kurz. 18 Level.
 - **Was hilft dem Dino?** Gefühle erkennen, Hilfreiches aussuchen (ohne „falsch“) und Atmen, Zählen, Drücken selbst ausprobieren. 18 Level.
 - **Mein Puzzle:** Freie Auswahl aus allen Malbuch-Bildern, auch den hochgeladenen; selbst ausgemalte stehen vorne, die anderen werden automatisch eingefärbt. Puzzle mit 6, 9, 12, 16, 20, 24, 30, 36, 42 oder 48 Teilen. Ziehen oder antippen; 💡 zeigt den richtigen Platz. Selbst ausgemalte Bilder gibt es nur auf dem Gerät, auf dem sie gemalt wurden.
-- **Malbuch:** 18 selbst gezeichnete Ausmalbilder (Bruno der Dino, Tiere, Fahrzeuge, Burg, Regenbogen …) zum freien Auswählen, ohne Level und Sterne. Farbeimer füllt Flächen, Pinsel malt frei, dazu Regenbogenfarbe, Rückgängig und Neu. Jedes Bild bleibt auf dem Gerät gespeichert und kann weitergemalt werden. Eltern laden unter 🎮 Spiele → „Eigene Ausmalbilder“ ein Foto, eine Bilddatei oder eine PDF hoch (jede Seite wird ein Bild, bis 20 Seiten; mit „↻ Drehen“ lassen sich Bilder im Querformat drehen; PDF-Leser: pdf.js, Apache-2.0, in vendor/pdfjs); daraus werden automatisch schwarze Linien zum Ausmalen (nur für die Familie sichtbar).
+- **Malbuch:** 18 selbst gezeichnete Ausmalbilder (kleiner Dino, Tiere, Fahrzeuge, Burg, Regenbogen …) zum freien Auswählen, ohne Level und Sterne. Farbeimer füllt Flächen, Pinsel malt frei, dazu Regenbogenfarbe, Rückgängig und Neu. Jedes Bild bleibt auf dem Gerät gespeichert und kann weitergemalt werden. Eltern laden unter 🎮 Spiele → „Eigene Ausmalbilder“ ein Foto, eine Bilddatei oder eine PDF hoch (jede Seite wird ein Bild, bis 20 Seiten; mit „↻ Drehen“ lassen sich Bilder im Querformat drehen; PDF-Leser: pdf.js, Apache-2.0, in vendor/pdfjs); daraus werden automatisch schwarze Linien zum Ausmalen (nur für die Familie sichtbar).
 - **Pause/Weiter aus der Ferne:** Läuft auf einem Kindergerät ein Video, zeigt „Geräte gerade“ die Knöpfe ⏸️ Pause bzw. ▶️ Weiter. Weiter geht nur, solange noch Video-Zeit übrig ist.
 - **Lautstärke aus der Ferne:** Elternbereich → 🏠 Heute → „Geräte gerade“: pro Kindergerät Schieberegler und 🔇 Stumm (beim Wieder-Einschalten gilt die Lautstärke von vorher), darunter eine Höchstgrenze für alle Kindergeräte. In der Android-App (ab 1.3) wird die echte Geräte-Lautstärke gestellt und die Lauter-Taste stoppt an der Grenze; im Browser, auf dem iPad und bei Geräten ohne eigene Lautstärke (z. B. Fire TV am Fernseher) gilt die Einstellung für den Ton innerhalb von Kinderkino.
 - **Datensicherung:** als Datei oder automatisch ins eigene Google Drive, Wiederherstellen per Klick (siehe unten).

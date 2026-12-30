@@ -25,7 +25,7 @@ ENV KK_PIPER=/pb/piper/piper KK_PIPER_MODEL=/pb/voices/de_DE-ramona-low.onnx
 COPY server/pb_migrations /pb/pb_migrations
 COPY server/pb_hooks /pb/pb_hooks
 COPY server/entrypoint.sh /pb/entrypoint.sh
-COPY index.html styles.css games.css config.js manifest.webmanifest sw.js /pb/pb_public/
+COPY index.html recht.html styles.css games.css config.js manifest.webmanifest sw.js /pb/pb_public/
 COPY js /pb/pb_public/js
 COPY vendor /pb/pb_public/vendor
 COPY icons /pb/pb_public/icons

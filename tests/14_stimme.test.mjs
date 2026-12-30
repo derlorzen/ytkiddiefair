@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { api, newUser, openApp, PB } from './helpers.mjs';
 const G = process.env.KK_G, SHOTS = process.env.KK_SHOTS;
 const log = async () => (await fetch(G + '/tts-log')).json();
-const say = async (u, t, v, r = 0.9) => { const x = await fetch(`${PB}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}${v ? '&v=' + v : ''}`, { headers: u ? { Authorization: u.token } : {} }); return { s: x.status, voice: x.headers.get('x-kk-voice'), cache: x.headers.get('cache-control'), type: x.headers.get('content-type'), n: (await x.arrayBuffer()).byteLength }; };
+const say = async (u, t, v, r = 0.9, p = 0) => { const x = await fetch(`${PB}/api/kk/tts?t=${encodeURIComponent(t)}&r=${r}${v ? '&v=' + v : ''}${p ? '&p=1' : ''}`, { headers: u ? { Authorization: u.token } : {} }); return { s: x.status, voice: x.headers.get('x-kk-voice'), cache: x.headers.get('cache-control'), type: x.headers.get('content-type'), n: (await x.arrayBuffer()).byteLength }; };
 
 test('Stimme: wählbar im Elternbereich, Probe mit eigenem Satz', async () => {
   const u = await newUser('stimme', 'Papa');
   const { browser, page, errors } = await openApp({ media: true, parentTab: 'games' });
   try {
-    await page.evaluate(async (e) => { await Sync.login(e, 'passwort123'); show('parent'); }, u.email); await page.waitForTimeout(800);
+    await page.evaluate(async (e) => { await Sync.login(e, 'passwort123'); settings.childName = 'Bruno'; saveSettings(); show('parent'); }, u.email); await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => settings.voice === 'chirp'), false, 'ohne Auswahl geht nichts an Google'); assert.equal((await log()).length, 0);
     await page.selectOption('[data-set="voice"]', 'chirp'); await page.fill('#voice-text', 'Super gemacht, Bruno! 🦖'); await page.click('[data-act="voice-test"]');
     await page.waitForFunction(() => Speech.bufs.size === 1); const l = await log(); assert.equal(l.length, 1);
@@ -31,7 +31,7 @@ test('Stimme: wählbar im Elternbereich, Probe mit eigenem Satz', async () => {
 
 test('Stimme: Zwischenspeicher, Pause nach Fehlern, Ramona als Ersatz', async () => {
   const u = await newUser('stimme2'); assert.equal((await say(null, 'Hallo', 'chirp')).s, 401);
-  const n = (await log()).length, a = await say(u, 'Super gemacht, Bruno!', 'chirp');
+  const n = (await log()).length, a = await say(u, 'Super gemacht, Bruno!', 'chirp', 0.9, 1);
   assert.deepEqual([a.s, a.voice, a.type], [200, 'chirp', 'audio/mpeg']); assert.match(a.cache, /immutable/); assert.equal((await log()).length, n, 'aus dem Zwischenspeicher');
   const b = await say(u, 'Etwas Neues', 'chirp'); assert.deepEqual([b.s, b.voice, b.cache], [200, 'ramona', 'no-store']); assert.equal((await log()).length, n, 'nach einem Fehler eine Minute Pause');
   const c = await say(u, 'Hallo'); assert.deepEqual([c.s, c.voice, c.type], [200, 'ramona', 'audio/wav']); assert.ok(c.n > 1000);

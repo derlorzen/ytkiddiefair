@@ -12,8 +12,7 @@ routerAdd("POST", "/api/kk/invite", (e) => {
   const col = $app.findCollectionByNameOrId("invites");
   let code = "";
   for (let tries = 0; tries < 5; tries++) {
-    code = "";
-    for (let i = 0; i < 6; i++) code += ABC[Math.floor(Math.random() * ABC.length)];
+    code = $security.randomStringWithAlphabet(6, ABC);
     try { $app.findFirstRecordByData("invites", "code", code); } catch (_) { break; }
   }
   const rec = new Record(col);

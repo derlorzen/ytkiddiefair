@@ -56,7 +56,7 @@ const pb = spawn(bin, ['serve', '--http=127.0.0.1:' + PB_PORT, '--dir=' + data],
   cwd: work,
   env: { ...process.env, KK_MAX_USERS: '0', KK_GOOGLE_CLIENT_ID: 'cid', KK_GOOGLE_CLIENT_SECRET: 'sec',
     KK_GD_TOKEN_URL: `http://127.0.0.1:${G_PORT}/token`, KK_GD_AUTH_URL: `http://127.0.0.1:${G_PORT}/auth`, KK_GD_API: `http://127.0.0.1:${G_PORT}`,
-    KK_PIPER: join(work, 'piper'), KK_PIPER_MODEL: join(work, 'ton.wav'), KK_GOOGLE_TTS_KEY: 'tts-key', KK_GOOGLE_TTS_LIMIT: '600', KK_GOOGLE_TTS_API: `http://127.0.0.1:${G_PORT}`,
+    KK_PIPER: join(work, 'piper'), KK_PIPER_MODEL: join(work, 'ton.wav'), KK_GOOGLE_TTS_KEY: 'tts-key', KK_GOOGLE_TTS_LIMIT: '600', KK_GOOGLE_TTS_FAMILY: '550', KK_RATE_LIMITS: '0', KK_GOOGLE_TTS_API: `http://127.0.0.1:${G_PORT}`,
     KK_PUBLIC_URL: `http://127.0.0.1:${PB_PORT}` },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -71,7 +71,7 @@ const files = readdirSync(here).filter((f) => f.endsWith('.test.mjs') && new Reg
  .map((f) => join(here, f));
 const t = spawn(process.execPath, ['--test', '--test-concurrency=1', ...process.argv.slice(2), ...files], {
   stdio: 'inherit',
-  env: { ...process.env, KK_APP: `http://localhost:${APP_PORT}`, KK_PB: `http://127.0.0.1:${PB_PORT}`, KK_G: `http://127.0.0.1:${G_PORT}` },
+  env: { ...process.env, KK_APP: `http://localhost:${APP_PORT}`, KK_PB: `http://127.0.0.1:${PB_PORT}`, KK_G: `http://127.0.0.1:${G_PORT}`, KK_PB_BIN: bin, KK_PB2_PORT: String(PB_PORT + 100) },
 });
 const code = await new Promise((r) => t.on('exit', r));
 pb.kill(); app.close(); g.close();
