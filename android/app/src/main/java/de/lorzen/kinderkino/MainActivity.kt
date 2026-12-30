@@ -30,6 +30,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 /**
  * Kinderkino als App: zeigt die Web-App vom eigenen Server, filtert YouTube-Werbung,
@@ -114,14 +116,21 @@ class MainActivity : Activity() {
         web.isFocusableInTouchMode = true
         web.setBackgroundColor(Color.parseColor("#FFF8EF"))
 
-        PlayerHooks.install(web)   // je Fassung verschieden (src/eigen, src/freunde)
+        // Werbefilter im YouTube-Player (läuft im eingebetteten iframe, noch vor YouTubes eigenem Code)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            val script = assets.open("yt-adfilter.js").bufferedReader().use { it.readText() }
+            WebViewCompat.addDocumentStartJavaScript(
+                web, script,
+                setOf("https://www.youtube-nocookie.com", "https://www.youtube.com", "https://youtube.com")
+            )
+        }
 
         // Verbindung zur Web-App (nur für die eigene Server-Adresse)
         Bridge(this).install(web, serverOrigin)
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                PlayerHooks.intercept(request.url)
+                if (AdBlocker.shouldBlock(request.url)) AdBlocker.emptyResponse() else null
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false

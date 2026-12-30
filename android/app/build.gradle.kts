@@ -37,13 +37,6 @@ android {
         }
     }
 
-    // eigen: mit Werbefilter, nur für die eigene Familie. freunde: ohne Werbefilter, zum Weitergeben.
-    flavorDimensions += "fassung"
-    productFlavors {
-        create("eigen") { dimension = "fassung" }
-        create("freunde") { dimension = "fassung" }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = false

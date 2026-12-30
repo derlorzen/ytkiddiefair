@@ -251,9 +251,6 @@ Fernbedienung und Display-an-während-Video mit. Konto, Kanäle und Zeitkonto bl
 **Installieren:** Auf dem Gerät `https://bruno.lorzen.de/kinderkino-1.5.apk` öffnen und die Installation aus
 unbekannten Quellen erlauben.
 
-Es gibt zwei Fassungen: `kinderkino-1.5.apk` mit Werbefilter nur für die eigene Familie und
-`kinderkino-freunde-1.5.apk` ohne Werbefilter zum Weitergeben. Die App zeigt jeder Familie die passende an.
-
 - **Fire TV:** Im Amazon-Appstore die App **Downloader** installieren, darin `bruno.lorzen.de/kinderkino-1.5.apk`
   eingeben. Vorher unter *Einstellungen → Mein Fire TV → Entwickleroptionen → Apps unbekannter Herkunft*
   den Downloader freigeben. Kinderkino erscheint dann unter *Apps*.
@@ -272,9 +269,9 @@ Es gibt zwei Fassungen: `kinderkino-1.5.apk` mit Werbefilter nur für die eigene
 Den vollen Kiosk entfernt der Elternbereich („Geräteinhaber entfernen“). Danach kann die App normal
 deinstalliert werden.
 
-**Selbst bauen:** `cd android && gradle assembleEigenRelease assembleFreundeRelease` (Android-SDK 35, Java 17+). Signiert wird mit
+**Selbst bauen:** `cd android && gradle assembleRelease` (Android-SDK 35, Java 17+). Signiert wird mit
 `KK_KEYSTORE_FILE`, `KK_KEYSTORE_PASSWORD`, `KK_KEY_PASSWORD` (Alias `kinderkino`). Die fertige APK als
-`downloads/kinderkino-<Version>.apk` (eigen) und `downloads/kinderkino-freunde-<Version>.apk` ablegen (alte Datei löschen, `APK_VERSION` in `js/native.js` anpassen),
+`downloads/kinderkino-<Version>.apk` ablegen (alte Datei löschen, `APK_VERSION` in `js/native.js` anpassen),
 dann liefert der Server sie mit aus. Updates lassen sich nur mit
 **demselben** Schlüssel über eine installierte App spielen.
 
@@ -315,7 +312,7 @@ PB_BIN=/pfad/zu/pocketbase npm test   # oder vorhandenes PocketBase verwenden
 - `games.css`, `js/games/`: Spiele (kit.js = Grundgerüst mit Levelauswahl, Sprachausgabe, Tönen, Fortschritt; je eine Datei pro Spiel)
 - `android/`: Android-/Fire-TV-App (WebView, Werbefilter, Sperrmodus)
 - `tools/bruno_sfx.py`: erzeugt die weichen Geräusche für Bruno
-- `downloads/kinderkino-1.5.apk`, `downloads/kinderkino-freunde-1.5.apk`: fertige App zum Herunterladen
+- `downloads/kinderkino-1.5.apk`: fertige App zum Herunterladen
 - `config.js`: optionale feste Server-Adresse
 - `server/pb_migrations/`: Datenbank-Schema und Zugriffsregeln
 - `server/pb_hooks/`: Begrenzung der Registrierung, YouTube-Proxy, Verbindungsserver und Aufräumen
