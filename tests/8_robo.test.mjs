@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openApp } from './helpers.mjs';
 const SHOTS = process.env.KK_SHOTS;
 
-for (const vp of [{ width: 1100, height: 800, name: 'tablet' }, { width: 390, height: 844, name: 'handy' }, { width: 844, height: 390, name: 'quer' }, { width: 800, height: 1280, name: 'hoch' }]) {
+for (const vp of [{ width: 1100, height: 800, name: 'tablet' }, { width: 1024, height: 600, name: 'klein' }, { width: 390, height: 844, name: 'handy' }, { width: 844, height: 390, name: 'quer' }, { width: 800, height: 1280, name: 'hoch' }]) {
   test(`Robo-Pfad (${vp.name}): Robo steht auf seinem Feld`, async () => {
     const { browser, page, errors } = await openApp({ viewport: vp, settings: { gameMinutesWeekday: 60, gameMinutesWeekend: 60 } });
     try {
@@ -39,3 +39,24 @@ for (const vp of [{ width: 1100, height: 800, name: 'tablet' }, { width: 390, he
     } finally { await browser.close(); }
   });
 }
+
+test('Robo-Pfad: leere Schleife und leerer Zauberspruch zeigen, was fehlt; am Rand stößt Robo sichtbar an', async () => {
+  const { browser, page, errors } = await openApp({ viewport: { width: 1024, height: 600 }, settings: { gameMinutesWeekday: 60, gameMinutesWeekend: 60 } });
+  const open = (l) => page.evaluate((n) => { window.said = []; Speech.say = (t) => { said.push(t); }; GameKit.openGame('robo'); GameKit.startLevel(n); }, l);
+  const tap = async (...c) => { for (const k of c) await page.click(k === 'los' ? '[data-act="run"]' : `.rcmd[data-cmd="${k}"]`); };
+  const at = () => page.evaluate(() => document.querySelector('.robo-bot').style.transform);
+  try {
+    await open(24); await page.waitForTimeout(400); await tap('LOOP', 'los');
+    assert.match(await page.evaluate(() => said.at(-1)), /Schleife ist noch leer/);
+    await tap('L'); assert.equal(await page.locator('.rchip-loop.open .c-L').count(), 1, 'der Pfeil landet in der leeren Schleife');
+    await open(48); await page.waitForTimeout(400); await tap('FN', 'los');
+    assert.match(await page.evaluate(() => said.at(-1)), /Zauberspruch ist noch leer/); const from = await at();
+    await tap('R', 'los'); assert.equal(await page.locator('[data-chips="fn"] .c-R').count(), 1, 'der Pfeil landet im Zauberspruch');
+    await page.waitForFunction((f) => document.querySelector('.robo-bot').style.transform !== f, from, { timeout: 2000 });
+    await open(0); await page.waitForTimeout(400); const x = () => page.evaluate(() => document.querySelector('.bot').getBoundingClientRect().left); const x0 = await x();
+    await tap('L', 'los'); await page.waitForSelector('.robo-bot.bump'); let min = x0; for (let k = 0; k < 12; k++) { min = Math.min(min, await x()); await page.waitForTimeout(25); }
+    assert.ok(min < x0 - 8, `Robo läuft sichtbar los (${x0} → ${min})`);
+    await page.waitForTimeout(1700); assert.ok(Math.abs(await x() - x0) < 1, 'danach wieder auf dem Startfeld'); assert.deepEqual(errors, []);
+    if (SHOTS) { await open(48); await page.waitForTimeout(400); await tap('FN', 'los'); await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/robo-leer.png` }); }
+  } finally { await browser.close(); }
+});

@@ -362,12 +362,24 @@
 
     function flash(node) { if (!node) return; node.classList.remove('flash'); void node.offsetWidth; node.classList.add('flash'); }
 
+    /** Nur eine leere Schleife oder ein leerer Zauberspruch: zeigen, wo noch Pfeile fehlen, und gleich dort weitermachen. */
+    function missing() {
+      const usesFn = (l) => l.some((t) => (t.type === 'loop' ? usesFn(t.body) : t.cmd === 'FN'));
+      const needFn = usesFn(state.main), l = needFn ? state.fn : state.main, t = l.find((x) => x.type === 'loop' && !x.body.length);
+      state.target = needFn ? 'fn' : 'main';
+      state.loopOpen = t ? { t, target: state.target } : null;
+      renderProg(); sfx('bump'); face('think');
+      flash(stage.querySelector(t ? '.rchip-loop.open' : `[data-target="${state.target}"]`));
+      api.say(t ? 'Die Schleife ist noch leer. Tippe auf einen Pfeil, den Robo wiederholen soll.' : 'Der Zauberspruch ist noch leer. Tippe auf die Pfeile, die hinein sollen. Dann auf Los.');
+      setTimeout(() => { if (!state.running) face(); }, 1300);
+    }
+
     function run() {
       if (!state.main.length) { api.say('Leg zuerst ein paar Befehle hin.'); return; }
       state.loopOpen = null; renderProg();
       resetSim();
       const steps = expand(state.main, state.fn);
-      if (!steps.length) { api.say('Dein Programm ist noch leer.'); return; }
+      if (!steps.length) return missing();
       state.running = true; stage.classList.add('running');
       let n = 0;
       const tick = () => {
@@ -384,8 +396,10 @@
         const dir = s.cmd === 'F' ? DIR_ORDER[sim.d] : s.cmd;
         nx += DIRS[dir][0]; ny += DIRS[dir][1];
         if (nx < 0 || ny < 0 || nx >= map.W || ny >= map.H || '#~'.includes(map.grid[ny][nx])) {
-          robot.classList.add('bump'); sfx('bump'); face('hurt');
-          setTimeout(() => robot.classList.remove('bump'), 400);
+          if (!rel) sim.face = DIR_ORDER.indexOf(dir);
+          robot.style.setProperty('--bx', DIRS[dir][0]); robot.style.setProperty('--by', DIRS[dir][1]);   // sichtbar loslaufen und anstoßen
+          robot.classList.add('bump'); sfx('bump'); face(); setTimeout(() => { if (robot.classList.contains('bump')) face('hurt'); }, 220);
+          setTimeout(() => robot.classList.remove('bump'), 600);
           api.say(nx < 0 || ny < 0 || nx >= map.W || ny >= map.H ? 'Hoppla, da ist der Rand!' : 'Aua, da ist ein Hindernis!');
           return finish(false, true);
         }

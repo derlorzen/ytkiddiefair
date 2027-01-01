@@ -103,6 +103,9 @@ canvas.g-canvas { display: block; width: 100%; height: 100%; border-radius: var(
 .robo-bot .bot.hop { animation: rb-hop .35s ease-out; }
 .robo-bot.cheer .bot { animation: rb-jump .44s ease-in-out infinite; }
 .robo-bot.bump .bot { animation: kk-shake .35s; }
+@supports (translate: 1px) { .robo-bot.bump .bot { animation: rb-bump .6s ease-out; } }
+@keyframes rb-bump { 38% { translate: calc(var(--bx, 0) * 42%) calc(var(--by, 0) * 34%); } 55% { translate: calc(var(--bx, 0) * -12%) calc(var(--by, 0) * -10%); } }
+.robo-prog.flash, .rchip-loop.flash { animation: kk-shake .35s 2; }
 @keyframes rb-hop { 45% { translate: 0 -12%; } }
 @keyframes rb-jump { 50% { translate: 0 -18%; } }
 .bot-sh { position: absolute; left: 22%; bottom: 7%; width: 56%; height: 13%; border-radius: 50%; background: rgba(40, 60, 30, .32); }
@@ -154,6 +157,7 @@ html.tv :is(.rcmd, .robo-go, .robo-clear):focus-visible { outline: 5px solid #ff
 @media (max-aspect-ratio: 1/1) { .robo.has-fn .rp-chips { height: calc(var(--chip) + 8px) !important; min-height: 0; } }
 @media (max-width: 520px) { .robo { --key: 60px; --chip: 40px; } .robo-side { gap: 10px; } .robo-palette { gap: 8px; padding: 9px 9px 14px; } .robo-ctrl { gap: 10px; } .robo-prog { padding: 6px 10px; } }
 @media (max-width: 520px) and (max-aspect-ratio: 1/1) { .robo.has-fn { --key: 54px; --chip: 36px; } .has-fn .rp-label { margin-bottom: 0; } }
+@media (min-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 720px) { .robo { --key: 62px; --chip: 42px; } .robo.has-fn { --key: 54px; --chip: 36px; } .robo-side { gap: 10px; } .robo-prog { padding: 6px 12px; } .rp-label { margin-bottom: 2px; } .rp-chips { max-height: calc(var(--chip) * 3 + 24px); } .has-fn .rp-chips { max-height: calc(var(--chip) * 2 + 18px); } }
 @media (max-height: 520px) { .game-stage.play.g-robo { padding: 6px 12px; } .robo-board { --pad: 7px; --cell: min(150px, calc((100cqw - 16px) / var(--w)), calc((100cqh - 34px) / var(--h))); margin-bottom: 14px; border-radius: 20px; box-shadow: inset 0 3px 0 #a6e07f, 0 4px 0 #4f9a38, 0 11px 0 #a9703f, 0 15px 0 #855430; } }
 @media (max-height: 520px) { .robo { --key: 52px; --chip: 36px; } .robo-side { gap: 8px; } .robo-palette { gap: 6px; padding: 7px 7px 12px; } .robo-prog { padding: 4px 8px; } .rp-label { margin-bottom: 0; font-size: 14px; } .rp-bot { height: 20px; } .rp-chips { max-height: calc(var(--chip) * 2 + 18px); } .robo-clear { height: 38px; } .robo-go svg { width: 30px; height: 30px; } }
 
